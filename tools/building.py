@@ -143,7 +143,25 @@ SPY_ROW = 20            # an enemy's top, rows below its floor's top
 SPY_H = 32
 
 
-def spy_art():
+def us(rows, crouched):
+    """our spy from an enemy's pose: a bare head (no hat), a blue coat,
+    orange shoes; the hands and the gun as they are"""
+    top = 6 if crouched else 0
+    head = ["........", "..WWWW..", "..WWWW..", "..WWWW..", "...WW..."]
+    if crouched:
+        head = ["..WWWW..", "..WWWW..", "..WWWW.."]
+    out = list(rows)
+    out[top:top + len(head)] = head
+    for r in range(top + len(head), 16):
+        out[r] = out[r].replace("W", "B")
+    out[15] = out[15].replace("B", "O")
+    return out
+
+
+US = {p: us(ENEMY[p], p in ("duck", "dshoot", "dshootl")) for p in POSES}
+
+
+def spy_art(art=ENEMY):
     """each pose (POSES: 0 walk1, 1 walk2, 2 duck, 3 shoot right, 4 left,
     5 crouching right, 6 left), shift 0-3, row 0-15: over 12 pixels,
     each byte's mask (11: the background stays) then its art"""
@@ -151,7 +169,7 @@ def spy_art():
     out = []
     for pose in POSES:
         for sh in range(4):
-            for row in ENEMY[pose]:
+            for row in art[pose]:
                 m = [3] * 12
                 a = [0] * 12
                 for i, ch in enumerate(row):
@@ -164,9 +182,9 @@ def spy_art():
     return out
 
 
-def car(rider=True):
-    """the car's lines: 16 pixels (4 bytes) each, the rider inside (or
-    none: an empty car)"""
+def car(rider=True, pose="walk1"):
+    """the car's lines: 16 pixels (4 bytes) each, the rider inside (our
+    spy in a pose: standing, shooting) or none: an empty car"""
     col = {".": K, "B": B, "O": O, "W": W}
     out = []
     for y in range(CAR_H):
@@ -176,7 +194,7 @@ def car(rider=True):
             px = [W] + [K] * 14 + [W]
             r = (y - (CAR_H - 2 - 2 * len(SPY))) // 2
             if rider and 0 <= r < len(SPY):
-                for i, ch in enumerate(SPY[r]):
+                for i, ch in enumerate(US[pose][r]):
                     px[4 + i] = col[ch]
         v = 0
         out.append(bytes(int("".join(f"{c:02b}" for c in px[b * 4:b * 4 + 4]), 2)
@@ -265,18 +283,22 @@ def main():
     print("spy_art:                         ; pose, shift, row: mask, art x 3")
     for r in spy_art():
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("us_art:                          ; ... ours")
+    for r in spy_art(US):
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print(f"CAR_H           equ     {CAR_H}")
     print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte,")
     print(f"SHAFT_PX        equ     {SHAFT_L}  ; ... pixel)")
     print(f"SIDE_L_B        equ     {SIDES[0][0] // 4}  ; (the side shafts')")
     print(f"SIDE_R_B        equ     {SIDES[1][0] // 4}")
     print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")
-    print("car_art:                         ; the car's lines, 4 bytes each (ours)")
-    for r in car():
-        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
-    print("car_empty:                       ; ... an empty one")
-    for r in car(False):
-        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("car_tab:                         ; the cars' art: empty, us, us shooting")
+    print("                fdb     car_empty, car_art, car_shr, car_shl  ; ... right, left")
+    for name, rider, pose in (("car_art", True, "walk1"), ("car_empty", False, "walk1"),
+                              ("car_shr", True, "shoot"), ("car_shl", True, "shootl")):
+        print(f"{name}:")
+        for r in car(rider, pose):
+            print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("hb_pp:                           ; each pattern's place (then the slots')")
     for i in range(len(pats)):
         print(f"                fdb     hb_pats+{i * 32}")

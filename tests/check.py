@@ -29,8 +29,8 @@ def block(name):
     lines = SRC.split(name + ':')[1].splitlines()[1:]
     return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
             for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
-PATS, CAR, ART = block('hb_pats'), block('car_art'), block('spy_art')
-CAR_EMPTY = block('car_empty')
+PATS, ART, US = block('hb_pats'), block('spy_art'), block('us_art')
+CARS = [block('car_empty'), block('car_art'), block('car_shr'), block('car_shl')]   # (car_tab)
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
 VIEW = 176
 NPOOL, HREC = 18, 16
@@ -61,26 +61,26 @@ results = []
 def check(name, ok, detail):
     results.append(ok); print(f'{"ok  " if ok else "FAIL"} {name}: {detail}'); sys.stdout.flush()
 
-def model(vt, cars, spies, shots, rows, slots):
+def model(vt, cars, spies, shots, rows, slots, us):
     """the screen as it should be: the rows' patterns, the cars, the
     enemies as drawn, the shots"""
     P = PATS + [slots[i*32:i*32+32] for i in range(10)]
     exp = [bytearray(P[rows[vt+L]]) for L in range(VIEW)]
     for c in range(3):
         cy, sb = cars[c*14]*256 + cars[c*14+1], cars[c*14+9]
-        art = CAR if cars[c*14+13] else CAR_EMPTY
+        art = CARS[cars[c*14+13]]
         for r in range(CAR_H):
             if 0 <= cy - vt + r < VIEW: exp[cy-vt+r][sb:sb+4] = art[r]
-    for i in range(len(spies) // 16):
-        s = spies[i*16:i*16+16]
+    figs = [(us, US)] + [(spies[i*16:i*16+16], ART) for i in range(len(spies) // 16)]
+    for s, art in figs:                 # (us, then the enemies over us)
         if not s[3] or not s[15]: continue
         ot = s[11]*256 + s[12]; ot -= 0x10000 if ot >= 0x8000 else 0
-        ox, op, bg = s[13], s[14], P[rows[s[0]*256 + s[1]]]
+        ox, op = s[13], s[14]
         for L in range(max(0, ot), min(VIEW, ot + SPY_H)):
-            a = ART[(op*4 + (ox & 3))*16 + (L - ot)//2]
+            a = art[(op*4 + (ox & 3))*16 + (L - ot)//2]
             for k in range(3):
                 b = (ox >> 2) + k
-                exp[L][b] = (bg[b] & a[2*k]) | a[2*k+1]
+                exp[L][b] = (exp[L][b] & a[2*k]) | a[2*k+1]
     for j in range(NPOOL):
         h = shots[j*HREC:(j+1)*HREC]
         if not h[10]: continue
@@ -91,19 +91,30 @@ def model(vt, cars, spies, shots, rows, slots):
                 exp[L][(ox >> 2) + 1] |= m[1]
     return exp
 
+# scripted sticks (update: the Multiport stick's bits, up 1 down 2 left 4
+# right 8 fire 16): riding the elevator down and back up; on a floor:
+# out, walking, crouching and firing, jumping, through the car
+RIDE = {0: 0x02, 450: 0x01}
+FLOOR = {0: 0x00, 5: 0x04, 30: 0x00, 34: 0x02, 38: 0x12, 42: 0x00, 50: 0x09, 54: 0x00,
+         80: 0x10, 84: 0x00, 90: 0x08, 140: 0x00, 150: 0x02, 220: 0x00, 230: 0x04,
+         260: 0x01, 264: 0x00, 300: 0x05, 304: 0x00, 330: 0x10, 334: 0x00, 360: 0x02,
+         420: 0x00, 425: 0x08, 470: 0x00, 480: 0x01, 520: 0x00}
+def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
+
 def t_screen():
-    for what, keys in (('the first enemies', ['type:2']), ('others (S)', ['type:2', 'frames:20', 'type:S'])):
+    for what, keys, script in (('riding down and up', ['type:2'], RIDE),
+                               ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR)):
         n = 900
         cmds = keys + [f'until:{at("lp_end")}']
         for k in range(n):
-            cmds += [f'until:{at("lp_end")},1', 'mem:4200,5632', f'mem:{at("vt")},2', f'mem:{at("cars")},42',
+            cmds += stick(script, k) + [f'until:{at("lp_end")},1', 'mem:4200,5632', f'mem:{at("vt")},2', f'mem:{at("cars")},42',
                      f'mem:{at("spies")},384', f'mem:{at("shots")},{NPOOL*HREC}', f'mem:{at("hb_rows")},{HB_ROWS}',
-                     f'mem:{at("hb_slots")},320']
+                     f'mem:{at("hb_slots")},320', f'mem:{at("plr")},16']
         ms = mems(run(cmds))
         bad, first = 0, None
         for k in range(n):
-            scr, v, cars, spies, shots, rows, slots = ms[7*k:7*k+7]
-            exp = model(v[0]*256 + v[1], cars, spies, shots, rows, slots)
+            scr, v, cars, spies, shots, rows, slots, us = ms[8*k:8*k+8]
+            exp = model(v[0]*256 + v[1], cars, spies, shots, rows, slots, us)
             wrong = [L for L in range(VIEW) if scr[L*32:L*32+32] != exp[L]]
             if wrong:
                 bad += 1
@@ -113,7 +124,7 @@ def t_screen():
 def t_cars():
     n = 900
     cmds = ['type:2', f'until:{at("lp_end")}']
-    for k in range(n): cmds += [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42']
+    for k in range(n): cmds += stick(RIDE, k) + [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42']
     ms = mems(run(cmds))
     cut = 0
     for k in range(n):
@@ -122,7 +133,7 @@ def t_cars():
             rec = cr[c*14:c*14+14]
             if not rec[8]: continue
             ot = rec[6]*256 + rec[7]; ot -= 0x10000 if ot >= 0x8000 else 0
-            art = CAR if rec[13] else CAR_EMPTY
+            art = CARS[rec[13]]
             if any(0 <= ot + r < VIEW and scr[(ot+r)*32+rec[9]:(ot+r)*32+rec[9]+4] != art[r] for r in range(CAR_H)):
                 cut += 1
     check('cars', cut == 0, f'{n} updates: {cut} times a car was cut just before its redraw')
@@ -149,7 +160,7 @@ def t_secrets():
     check('secrets', ok, 'levels 1-6: ' + ', '.join(detail) + ' secret doors (5-10, one a group at most)')
 
 def t_cost():
-    out = run(['type:2', 'frames:4000'])
+    out = run(['type:2', 'mpjoy:0,02', 'frames:1600', 'mpjoy:0,01', 'frames:1600', 'mpjoy:0,00', 'frames:800'])
     v = [int(m, 16) for m in re.findall(r'val=\$(\w\w)', out)]
     i, ups, cur = 0, [], {}
     while i < len(v) - 2:
