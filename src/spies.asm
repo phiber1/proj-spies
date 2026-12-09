@@ -2164,7 +2164,9 @@ p_into:         clr     p_mode
                 clr     plr+S_OK
                 ldaa    #1
                 staa    cars+13
-                inc     p_cd
+                ldaa    #CAR_PAUSE      ; (its pause afresh: then on its
+                staa    cars+3          ; ... way, with us, if we don't
+                inc     p_cd            ; ... steer)
                 rts
 
 ; p_fire: one of our shots (three at most, H_OWN $FF): from our gun, its
@@ -2395,8 +2397,10 @@ md_b2:          ldx     sp_s
 md_r:           rts
 
 ; car_ctl: the center car, us in it (its copy loaded): W up, Z down (2
-; lines; not past its top or bottom floor); neither: between floors, on
-; the way it was going to the next
+; lines; not past its top or bottom floor), even against the way it was
+; going.  Neither: between floors, on to the next; at a floor, its pause,
+; then on its own the way it was going (as it would empty: pausing at
+; each floor, turning at its ends), us riding
 car_ctl:        jsr     car0_at
                 ldab    joy
                 bitb    #J_UP
@@ -2405,7 +2409,7 @@ car_ctl:        jsr     car0_at
                 bne     ct_up
                 ldaa    p_cfl
                 cmpa    c_fmin
-                beq     ct_r
+                beq     ct_hold
 ct_up:          ldaa    #$FF
                 staa    cdir
                 bra     ct_mv
@@ -2415,11 +2419,28 @@ ct_f1:          bitb    #J_DOWN
                 bne     ct_dn
                 ldaa    p_cfl
                 cmpa    c_fmax
-                beq     ct_r
+                beq     ct_hold
 ct_dn:          clr     cdir
                 bra     ct_mv
-ct_f2:          tst     p_rem           ; (let go: to the next floor)
-                beq     ct_r
+ct_hold:        ldaa    c_pt            ; (held at an end: a pause after)
+                staa    cpause
+                rts
+ct_f2:          tst     p_rem           ; (let go between floors: on)
+                bne     ct_mv
+                tst     cpause          ; (at a floor: its pause, then on
+                beq     ct_go           ; ... its own way)
+                dec     cpause
+                rts
+ct_go:          ldaa    p_cfl           ; (at its ends: the other way)
+                tst     cdir
+                bne     ct_g1
+                cmpa    c_fmax
+                bne     ct_mv
+                com     cdir
+                bra     ct_mv
+ct_g1:          cmpa    c_fmin
+                bne     ct_mv
+                clr     cdir
 ct_mv:          ldd     cy
                 tst     cdir
                 bne     ct_m1
@@ -2428,6 +2449,15 @@ ct_mv:          ldd     cy
 ct_m1:          subd    #CAR_SPD
 ct_m2:          std     cy
                 std     cars            ; (car0_at reads the record)
+                jsr     car0_at         ; (at a floor now: its pause; its
+                tst     p_rem           ; ... count as car_move keeps it,
+                bne     ct_r            ; ... for when we leave)
+                ldaa    c_pt
+                staa    cpause
+                ldaa    p_cfl
+                staa    cfl
+                ldaa    #HB_FLOOR_H
+                staa    cdist
 ct_r:           rts
 
 ; car_move: the car down (or up) CAR_SPD lines; at a floor, a pause;
