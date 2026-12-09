@@ -1951,11 +1951,19 @@ pmf_f1:         tst     p_st            ; (a shot's pose: held a moment)
                 beq     pmf_f2
                 dec     p_st
                 jmp     pm_pose
-pmf_f2:         clr     S_DT,x          ; (Z: crouching)
-                ldab    joy
+pmf_f2:         clr     S_DT,x          ; (Z: crouching; A, S with it: we
+                ldab    joy             ; ... turn that way, still down)
                 bitb    #J_DOWN
                 beq     pmf_f3
                 inc     S_DT,x
+                bitb    #J_LEFT
+                beq     pmf_c1
+                ldaa    #$FF
+                staa    S_DIR,x
+pmf_c1:         bitb    #J_RIGHT
+                beq     pmf_f3
+                ldaa    #1
+                staa    S_DIR,x
 pmf_f3:         tst     pm_fire         ; (fire: standing or crouching)
                 beq     pmf_f4
                 jsr     p_fire
