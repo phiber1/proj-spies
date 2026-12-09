@@ -30,6 +30,7 @@ def block(name):
     return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
             for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
 PATS, CAR, ART = block('hb_pats'), block('car_art'), block('spy_art')
+CAR_EMPTY = block('car_empty')
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
 VIEW = 176
 NPOOL, HREC = 18, 15
@@ -67,8 +68,9 @@ def model(vt, cars, spies, shots, rows, slots):
     exp = [bytearray(P[rows[vt+L]]) for L in range(VIEW)]
     for c in range(3):
         cy, sb = cars[c*14]*256 + cars[c*14+1], cars[c*14+9]
+        art = CAR if cars[c*14+13] else CAR_EMPTY
         for r in range(CAR_H):
-            if 0 <= cy - vt + r < VIEW: exp[cy-vt+r][sb:sb+4] = CAR[r]
+            if 0 <= cy - vt + r < VIEW: exp[cy-vt+r][sb:sb+4] = art[r]
     for i in range(len(spies) // 16):
         s = spies[i*16:i*16+16]
         if not s[3] or not s[15]: continue
@@ -120,7 +122,8 @@ def t_cars():
             rec = cr[c*14:c*14+14]
             if not rec[8]: continue
             ot = rec[6]*256 + rec[7]; ot -= 0x10000 if ot >= 0x8000 else 0
-            if any(0 <= ot + r < VIEW and scr[(ot+r)*32+rec[9]:(ot+r)*32+rec[9]+4] != CAR[r] for r in range(CAR_H)):
+            art = CAR if rec[13] else CAR_EMPTY
+            if any(0 <= ot + r < VIEW and scr[(ot+r)*32+rec[9]:(ot+r)*32+rec[9]+4] != art[r] for r in range(CAR_H)):
                 cut += 1
     check('cars', cut == 0, f'{n} updates: {cut} times a car was cut just before its redraw')
 

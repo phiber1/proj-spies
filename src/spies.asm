@@ -110,7 +110,7 @@ c_sb            rmb     1               ; ... at all, its shaft's byte, its
 c_fmin          rmb     1               ; ... top and bottom floors, its
 c_fmax          rmb     1               ; ... pause at a floor
 c_pt            rmb     1
-c_pad           rmb     1               ; (spare: 14 bytes, 7 words)
+c_pad           rmb     1               ; ... someone in it (1: us; 0: empty)
 CREC            equ     c_pad+1-cy      ; (a car's record: 14 bytes)
 cars            rmb     NCAR*CREC       ; the cars (the center one first)
 c_nt            rmb     2               ; car_draw: its top line now,
@@ -1607,11 +1607,11 @@ car_save:       ldx     c_rec
                 rts
 ; the cars at the start: top row, direction, pause, lines to the next
 ; floor, floor, (top line drawn, drawn), shaft, top and bottom floors,
-; pause at a floor
+; pause at a floor, someone in it (the center one: us; the sides empty)
 car_init:       fdb     CAR_Y0
                 fcb     0, CAR_PAUSE, HB_FLOOR_H, 0
                 fdb     0
-                fcb     0, SHAFT_B, 0, NFL-1, CAR_PAUSE, 0
+                fcb     0, SHAFT_B, 0, NFL-1, CAR_PAUSE, 1
                 fdb     CAR_Y0+(SIDE_F+1)*HB_FLOOR_H
                 fcb     0, 10, HB_FLOOR_H, SIDE_F+1
                 fdb     0
@@ -1750,7 +1750,12 @@ cd_draw:        ldd     c_nt            ; its lines: the art pulled off
                 subd    c_nt
                 aslb
                 aslb
-                addd    #car_art-1
+                tst     c_pad           ; (its art: ours, or empty)
+                bne     cd_f8
+                addd    #car_empty-1
+                bra     cd_f9
+cd_f8:          addd    #car_art-1
+cd_f9:
                 std     c_src
                 jsr     c_dest
                 ldaa    c_hi

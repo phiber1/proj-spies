@@ -150,8 +150,9 @@ def spy_art():
     return out
 
 
-def car():
-    """the car's lines: 16 pixels (4 bytes) each, the rider inside"""
+def car(rider=True):
+    """the car's lines: 16 pixels (4 bytes) each, the rider inside (or
+    none: an empty car)"""
     col = {".": K, "B": B, "O": O, "W": W}
     out = []
     for y in range(CAR_H):
@@ -160,7 +161,7 @@ def car():
         else:
             px = [W] + [K] * 14 + [W]
             r = (y - (CAR_H - 2 - 2 * len(SPY))) // 2
-            if 0 <= r < len(SPY):
+            if rider and 0 <= r < len(SPY):
                 for i, ch in enumerate(SPY[r]):
                     px[4 + i] = col[ch]
         v = 0
@@ -256,8 +257,11 @@ def main():
     print(f"SIDE_L_B        equ     {SIDES[0][0] // 4}  ; (the side shafts')")
     print(f"SIDE_R_B        equ     {SIDES[1][0] // 4}")
     print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")
-    print("car_art:                         ; the car's lines, 4 bytes each")
+    print("car_art:                         ; the car's lines, 4 bytes each (ours)")
     for r in car():
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("car_empty:                       ; ... an empty one")
+    for r in car(False):
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("hb_pp:                           ; each pattern's place (then the slots')")
     for i in range(len(pats)):
