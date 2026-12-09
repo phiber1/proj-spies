@@ -18,8 +18,7 @@
 ;   1-8   scroll speed (lines an update: 1, 2, 3, 4, 6, 8, 12, 16)
 ;   R     the secret doors placed anew
 ;   L     the next level (1-6: 5 to 10 secret doors), placed anew
-;   S     the enemies placed anew (on the narrow floors none or one, on
-;         either side; on the wide ones none, one or two)
+;   S     the enemies placed anew (1 to 3 in each view's three floors)
 ;
 ; Enemy spies walk their floor's stretch of doors (a pixel every second
 ; update), now and then duck or jump, and fire: at most three shots each
@@ -722,9 +721,10 @@ ks_f1:          cmpa    skey
                 staa    first           ; (everything drawn again)
 ks_r:           rts
 
-; spies_init: the enemies placed at random, their shots none: on the
-; narrow floors none or one (either side), on the wide ones none, one or
-; two (two records a floor: left, right)
+; spies_init: the enemies placed at random, their shots none: each
+; view's three floors 1 to 3 of them (none of the views empty), each on
+; a floor of the three and a side at random; a narrow floor one at most,
+; a wide one two (two records a floor: left, right)
 spies_init:     ldx     #spies
 si_b0:          clr     S_DIR,x
                 clr     S_OK,x
@@ -742,23 +742,21 @@ si_b1:          clr     H_ON,x
                 jsr     mix_seed
                 ldaa    #2              ; (two records a floor: left, right)
                 staa    spf
-                clr     sp_l            ; (the floor)
-si_b2:          ldaa    sp_l            ; (its left record)
-                ldab    #2*SREC
-                mul
-                addd    #spies
-                std     sp_v
-                ldaa    sp_l            ; the narrow floors: none or one,
-                cmpa    #SIDE_F         ; ... either side
-                bcc     si_wide
-                bsr     si_bit          ; (the random numbers' top bits:
-                tstb                    ; ... the low ones run in step)
-                beq     si_nx
-                bsr     si_bit
-                bsr     si_put
-                bra     si_nx
-si_wide:        jsr     rnd             ; the wide ones: none, one, or two
-                tab
+                clr     sp_l            ; each view's three floors (0-2,
+si_g:           jsr     rnd             ; ... 3-5, 6-8, 9-11): 1 to 3
+                tab                     ; ... enemies (top bits: 0-3,
+                lsrb                    ; ... not 3)
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                cmpb    #3
+                beq     si_g
+                incb
+                stab    sp_cnt
+si_p:           jsr     rnd             ; (one: a floor of the three, a
+                tab                     ; ... side, both at random)
                 lsrb
                 lsrb
                 lsrb
@@ -766,23 +764,46 @@ si_wide:        jsr     rnd             ; the wide ones: none, one, or two
                 lsrb
                 lsrb
                 cmpb    #3
-                beq     si_wide
-                tstb
-                beq     si_nx
-                cmpb    #1
-                bne     si_two
-                bsr     si_bit          ; (one: either side)
-                bsr     si_put
-                bra     si_nx
-si_two:         clrb                    ; (two: both)
-                bsr     si_put
-                ldab    #1
-                bsr     si_put
-si_nx:          inc     sp_l
-                ldaa    sp_l
+                beq     si_p
+                addb    sp_l
+                stab    sp_own          ; (the floor)
+                ldaa    #2*SREC         ; (its records: left, right)
+                mul
+                addd    #spies
+                std     sp_v
+                ldx     sp_v
+                ldaa    sp_own          ; (a narrow floor: one at most)
+                cmpa    #SIDE_F
+                bcc     si_p1
+                tst     S_DIR,x
+                bne     si_p
+                tst     SREC+S_DIR,x
+                bne     si_p
+si_p1:          jsr     si_bit
+                stab    sp_t+1
+                ldaa    #SREC           ; (that side free?)
+                mul
+                addd    sp_v
+                std     sp_rec
+                ldx     sp_rec
+                tst     S_DIR,x
+                bne     si_p
+                ldaa    sp_l            ; (si_one: floor in sp_l)
+                psha
+                ldaa    sp_own
+                staa    sp_l
+                ldab    sp_t+1
+                jsr     si_one
+                pula
+                staa    sp_l
+                dec     sp_cnt
+                bne     si_p
+                ldaa    sp_l            ; (the next three)
+                adda    #3
+                staa    sp_l
                 cmpa    #NFLOORS
-                bcs     si_b2
-si_r:           rts
+                bcs     si_g
+                rts
 ; mix_seed: the free-running counter mixed into the random numbers (a
 ; new roll depends on just when it's made; reading FRC is safe: only a
 ; write disturbs it)
@@ -802,14 +823,6 @@ si_bit:         jsr     rnd
                 asla
                 rolb
                 rts
-; si_put: B = side: the floor's record for it (left + B * SREC), placed
-si_put:         pshb
-                ldaa    #SREC
-                mul
-                addd    sp_v
-                std     sp_rec
-                pulb
-                bra     si_one
 ; si_one: B = side (0 left, 1 right): enemy sp_rec on floor sp_l
 si_one:         stab    sp_t
                 ldaa    sp_l            ; (its stretch)
