@@ -242,6 +242,11 @@ def main():
         lo = (SIDES[0][1] if f >= SIDE_F else m) + 2
         rhi = (SIDES[1][0] if f >= SIDE_F else 128 - m) - 2 - 8
         print(f"                fcb     {lo}, {SHAFT_L - 2 - 8}, {SHAFT_R + 2}, {rhi}")
+    print("hb_span:                         ; each floor: a shot's x range (its 4")
+    print("                                 ; ... pixels inside the building's sides)")
+    for f in range(NFLOORS):
+        m = margin(f)
+        print(f"                fcb     {m + 1}, {128 - m - 5}")
     print("spy_art:                         ; pose, shift, row: mask, art x 3")
     for r in spy_art():
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))

@@ -142,6 +142,8 @@ rkey            rmb     1               ; R held, L held, S held
 lkey            rmb     1
 skey            rmb     1
 sh_new          rmb     1               ; shots_draw: old places (0), new (1)
+hits            rmb     1               ; hits on us (BCD; for now: shown),
+hits_d          rmb     1               ; ... changed
 spf             rmb     1               ; enemies a floor (0-2)
 tick            rmb     1               ; updates (for taking turns)
 sp_rec          rmb     2               ; spy_draw: the record,
@@ -236,6 +238,9 @@ start:          sei
                 ldaa    #1
                 staa    spf
                 jsr     spies_init
+                clr     hits
+                ldaa    #1
+                staa    hits_d
                 ldaa    #TXT_WHITE
                 staa    txt_col
                 ldx     #TXT_AT(5,0)
@@ -284,18 +289,20 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jsr     spies_move
                 PROF    $FA
                 jsr     cars_move
+                jsr     shots_hit
                 jsr     view_follow
                 jsr     view_move
                 jsr     redraw
                 PROF    $FD             ; (the scroll's part, for a profile)
-                jsr     cars_draw
-                PROF    $FB
                 clr     sh_new          ; (the shots: old places first, so
-                jsr     shots_draw      ; ... none nicks an enemy drawn
-                jsr     spies_draw      ; ... before it; then the enemies,
+                jsr     shots_draw      ; ... none nicks a car or an enemy
+                jsr     cars_draw       ; ... drawn before it; then the cars,
+                PROF    $FB             ; ... the enemies, then the shots'
+                jsr     spies_draw      ; ... new places)
                 PROF    $FC
-                inc     sh_new          ; ... then the shots' new places)
+                inc     sh_new
                 jsr     shots_draw
+                jsr     hits_show
                 clr     scr             ; (the scroll's lines: all redrawn)
 lp_end:         ldd     FRC             ; its cycles: to the debug port
                 subd    t0
@@ -871,11 +878,21 @@ fr_nx:          ldab    #HREC
                 ldx     sp_s            ; (none free)
                 beq     fr_no
 fr_go:
-                ldx     sp_rec
-                ldaa    S_XMIN,x        ; (its stretch: the shot's 4 pixels
-                ldab    S_XMAX,x        ; ... from xmin to xmax+7)
-                addb    #4
+                ldx     sp_rec          ; (its floor: the shot's range, the
+                ldd     S_ROW,x         ; ... building's sides: across the
+                subd    #HB_TOP+SPY_ROW ; ... floor, over an empty shaft)
+                clr     sp_cnt
+fr_fl:          subd    #HB_FLOOR_H
+                bcs     fr_fl1
+                inc     sp_cnt
+                bra     fr_fl
+fr_fl1:         ldab    sp_cnt
+                aslb
+                ldx     #hb_span
+                abx
+                ldd     0,x
                 std     sp_t
+                ldx     sp_rec
                 ldaa    S_X,x           ; (from its front: none if that's
                 ldab    S_DIR,x         ; ... past its stretch's end)
                 bmi     fr_f1
@@ -907,7 +924,77 @@ fr_f2:          psha
                 staa    H_OWN,x
 fr_no:          rts
 
-; shots_move: each shot SHOT_SPD pixels its way; past its stretch: gone
+; shots_hit: each shot against the elevator cars: a car over its place
+; (its 4 pixels, its 2 rows) stops it; the center car's (ours) a hit on
+; us (counted, for now).  After the cars move (a car may come onto it)
+shots_hit:      ldx     #shots
+sht_b1:         stx     sp_rec
+                tst     H_ON,x
+                beq     sht_nx
+                ldx     #cars
+sht_b2:         stx     sp_s
+                ldab    9,x             ; (its shaft: pixels sb*4 .. +15)
+                aslb
+                aslb
+                stab    sp_t
+                ldd     0,x             ; (its rows: cy .. cy+CAR_H-1)
+                std     sp_d
+                ldx     sp_rec
+                ldaa    H_X,x           ; (across: x+3 >= left, x <= right)
+                adda    #3
+                cmpa    sp_t
+                bcs     sht_n2
+                ldaa    sp_t
+                adda    #15
+                cmpa    H_X,x
+                bcs     sht_n2
+                ldd     H_ROW,x         ; (down: row+1 >= cy, row < cy+CAR_H)
+                addd    #1
+                subd    sp_d
+                bcs     sht_n2
+                subd    #CAR_H+1
+                bcc     sht_n2
+                clr     H_ON,x          ; (a hit: the shot's gone)
+                ldx     sp_s
+                cpx     #cars           ; (the center car: ours)
+                bne     sht_nx
+                ldaa    hits
+                adda    #1
+                daa
+                staa    hits
+                inc     hits_d
+                bra     sht_nx
+sht_n2:         ldx     sp_s
+                ldab    #CREC
+                abx
+                cpx     #cars+NCAR*CREC
+                bne     sht_b2
+sht_nx:         ldx     sp_rec
+                ldab    #HREC
+                abx
+                cpx     #shots+NPOOL*HREC
+                bne     sht_b1
+                rts
+
+; hits_show: the hits on us in the bar, when they've changed
+hits_show:      tst     hits_d
+                beq     hs_r
+                clr     hits_d
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldx     #TXT_AT(5,20)
+                ldd     #s_hits
+                jsr     txt_str
+                ldx     #TXT_AT(5,25)
+                ldaa    #1
+                staa    tx_n
+                ldd     #hits
+                jsr     txt_bcd
+hs_r:           rts
+s_hits:         fcc     "HITS"
+                fcb     0
+
+; shots_move: each shot SHOT_SPD pixels its way; past its range: gone
 shots_move:     ldx     #shots
 shm_b1:         tst     H_ON,x
                 beq     shm_nx
