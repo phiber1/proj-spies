@@ -177,6 +177,7 @@ cm_h            rmb     1               ; car_move: hurrying, its step, the
 c0_off          rmb     1               ; ... floors the center car's been
                                         ; ... to out of view
 cm_st           rmb     1
+c0_force        rmb     1               ; the center car drawn anew (its art)
 p_force         rmb     1               ; us to be drawn again (an enemy drew
                                         ; ... next to us)
 pm_held         rmb     1               ; player_move: SPACE held, pressed
@@ -2080,8 +2081,8 @@ po_f3:          staa    S_POSE,x
 pm_end:         tst     p_cd            ; (the car's art changed: drawn anew)
                 beq     pme_r
                 clr     p_cd
-                ldd     #$7FFF
-                std     cars+6
+                inc     c0_force        ; (not forgetting where it was:
+                                        ; ... it may move this update too)
 pme_r:          rts
 
 ; p_walk: X = our floor's stretch on our side (hb_walk: lo, hi); our side
@@ -2581,6 +2582,7 @@ cdr_b1:         stx     c_rec
                 abx
                 cpx     #cars+NCAR*CREC
                 bne     cdr_b1
+                clr     c0_force
                 rts
 car_load:       ldd     0,x
                 std     cy
@@ -2700,8 +2702,13 @@ car_draw:       ldd     cy
 cd_f00:         subd    c_ot            ; (the move on the screen; after a
                 bne     cd_f0           ; ... scroll, the scroll's in it)
                 tst     scr             ; (still, but the scroll's lines
-                beq     cd_r0           ; ... may cross it: drawn again)
-                jmp     cd_draw
+                bne     cd_dr           ; ... may cross it: drawn again;
+                ldx     c_rec           ; ... or the center car's art
+                cpx     #cars           ; ... changed)
+                bne     cd_r0
+                tst     c0_force
+                beq     cd_r0
+cd_dr:          jmp     cd_draw
 cd_r0:          jmp     cd_r
 cd_f0:          std     c_d             ; (the move: c_clip uses c_t)
                 bmi     cd_up
