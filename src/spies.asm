@@ -437,17 +437,17 @@ sl_f1:          decb
                 rts
 ;               shots' speed, wait between shots (base, mask), jump, duck,
 ;               stop to shoot (the warning: it less AIM_HOLD)
-d_tab:          fdb     $0100
+d_tab:          fdb     $0140
                 fcb     90, 63, 24, 48, 36
-                fdb     $0140
-                fcb     75, 63, 32, 64, 32
                 fdb     $0180
-                fcb     60, 63, 40, 80, 28
+                fcb     75, 63, 32, 64, 32
                 fdb     $01C0
-                fcb     50, 31, 48, 96, 24
+                fcb     60, 63, 40, 80, 28
                 fdb     $0200
-                fcb     40, 31, 56, 112, 20
+                fcb     50, 31, 48, 96, 24
                 fdb     $0240
+                fcb     40, 31, 56, 112, 20
+                fdb     $0280
                 fcb     30, 31, 64, 128, 16
 
 ; key_l: L pressed: the next level (1-6), its secret doors placed
