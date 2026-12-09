@@ -1986,7 +1986,22 @@ pmf_f1:         tst     p_st            ; (a shot's pose: held a moment)
                 beq     pmf_f2
                 dec     p_st
                 jmp     pm_pose
-pmf_f2:         clr     S_DT,x          ; (Z: crouching; A, S with it: we
+pmf_f2:         ldab    joy             ; (all of us in the car, at our
+                bitb    #J_UP|J_DOWN    ; ... floor: W or Z rides it, from
+                beq     pmf_f2a         ; ... anywhere in it: to its middle)
+                ldaa    S_X,x
+                cmpa    #SHAFT_PX+1
+                bcs     pmf_f2a
+                cmpa    #SHAFT_PX+16-1-8
+                bhi     pmf_f2a
+                jsr     p_carhere
+                bcc     pmf_f2a
+                ldaa    #RIDER_X
+                staa    plr+S_X
+                jsr     p_into
+                jmp     pm_end
+pmf_f2a:        ldx     #plr
+                clr     S_DT,x          ; (Z: crouching; A, S with it: we
                 ldab    joy             ; ... turn that way, still down)
                 bitb    #J_DOWN
                 beq     pmf_f3
