@@ -18,7 +18,7 @@
 ;   1-8   scroll speed (lines an update: 1, 2, 3, 4, 6, 8, 12, 16)
 ;   R     the secret doors placed anew
 ;   L     the next level (1-6: 5 to 10 secret doors), placed anew
-;   S     the enemies placed anew (one a floor on the narrow floors, on
+;   S     the enemies placed anew (on the narrow floors none or one, on
 ;         either side; on the wide ones none, one or two)
 ;
 ; Enemy spies walk their floor's stretch of doors (a pixel every second
@@ -445,7 +445,8 @@ kl_r:           rts
 ; distance two a floor apart and one to the other side (simulated over
 ; thousands of games: evenest spread, still varied); on each, a door at
 ; random made orange-red
-place_secrets:  ldx     #hb_floor
+place_secrets:  jsr     mix_seed
+                ldx     #hb_floor
 ps_b0:          stx     ps_f
                 ldaa    2,x             ; (the door line)
                 jsr     ps_rows
@@ -721,8 +722,9 @@ ks_f1:          cmpa    skey
                 staa    first           ; (everything drawn again)
 ks_r:           rts
 
-; spies_init: spf enemies on each floor (one: on the left on even floors,
-; the right on odd; two: both), their shots none
+; spies_init: the enemies placed at random, their shots none: on the
+; narrow floors none or one (either side), on the wide ones none, one or
+; two (two records a floor: left, right)
 spies_init:     ldx     #spies
 si_b0:          clr     S_DIR,x
                 clr     S_OK,x
@@ -737,6 +739,7 @@ si_b1:          clr     H_ON,x
                 abx
                 cpx     #shots+NPOOL*HREC
                 bne     si_b1
+                jsr     mix_seed
                 ldaa    #2              ; (two records a floor: left, right)
                 staa    spf
                 clr     sp_l            ; (the floor)
@@ -745,11 +748,14 @@ si_b2:          ldaa    sp_l            ; (its left record)
                 mul
                 addd    #spies
                 std     sp_v
-                ldaa    sp_l            ; the narrow floors: one, either side
-                cmpa    #SIDE_F
+                ldaa    sp_l            ; the narrow floors: none or one,
+                cmpa    #SIDE_F         ; ... either side
                 bcc     si_wide
                 bsr     si_bit          ; (the random numbers' top bits:
-                bsr     si_put          ; ... the low ones run in step)
+                tstb                    ; ... the low ones run in step)
+                beq     si_nx
+                bsr     si_bit
+                bsr     si_put
                 bra     si_nx
 si_wide:        jsr     rnd             ; the wide ones: none, one, or two
                 tab
@@ -777,6 +783,19 @@ si_nx:          inc     sp_l
                 cmpa    #NFLOORS
                 bcs     si_b2
 si_r:           rts
+; mix_seed: the free-running counter mixed into the random numbers (a
+; new roll depends on just when it's made; reading FRC is safe: only a
+; write disturbs it)
+mix_seed:       ldd     FRC
+                eora    seed
+                eorb    seed+1
+                bne     ms_f1           ; (never 0: xorshift would stay 0)
+                tsta
+                bne     ms_f1
+                incb
+ms_f1:          std     seed
+                rts
+
 ; si_bit: B = 0 or 1 at random (a top bit)
 si_bit:         jsr     rnd
                 clrb
