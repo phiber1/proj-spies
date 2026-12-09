@@ -62,7 +62,7 @@ STEP_VIEW       equ     3*HB_FLOOR_H    ; a scroll: three floors
 MAX_TOP         equ     HB_ROWS-VIEW
 VT0             equ     HB_TOP-4        ; the first view (the roof's edge)
 CAR_SPD         equ     2               ; the car: lines an update,
-CAR_PAUSE       equ     30              ; ... updates at a floor
+CAR_PAUSE       equ     75              ; ... updates at a floor (2.5 s)
 NFL             equ     12              ; floors
 NSPY            equ     24              ; enemy spies at most (2 a floor)
 SREC            equ     16              ; an enemy's record:
@@ -171,6 +171,8 @@ p_rem           rmb     1               ; ... the car: lines past a floor,
 p_cfl           rmb     1               ; ... the floor
 sp_artb         rmb     2               ; spy_draw: the art (theirs, ours),
 sp_drew         rmb     1               ; ... it drew (not unchanged)
+cm_h            rmb     1               ; car_move: hurrying, its step
+cm_st           rmb     1
 p_force         rmb     1               ; us to be drawn again (an enemy drew
                                         ; ... next to us)
 pm_held         rmb     1               ; player_move: SPACE held, pressed
@@ -2347,19 +2349,34 @@ ct_r:           rts
 
 ; car_move: the car down (or up) CAR_SPD lines; at a floor, a pause;
 ; at the bottom or the top floor, the other way
-car_move:       tst     cpause
-                beq     cm_go
+car_move:       jsr     cm_hurry        ; (the center car out of view: its
+                tst     cpause          ; ... pauses half, its speed twice:
+                beq     cm_go           ; ... back to us in half the time)
                 dec     cpause
-                rts
-cm_go:          ldd     cy
+                beq     cm_r0
+                tst     cm_h
+                beq     cm_r0
+                dec     cpause
+cm_r0:          rts
+cm_go:          ldab    #CAR_SPD        ; (its step: twice, hurrying, if the
+                tst     cm_h            ; ... floor's lines take it evenly)
+                beq     cm_f0
+                ldaa    cdist
+                bita    #2*CAR_SPD-1
+                bne     cm_f0
+                ldab    #2*CAR_SPD
+cm_f0:          stab    cm_st
+                ldd     cy
                 tst     cdir
                 bne     cm_up
-                addd    #CAR_SPD
+                addb    cm_st
+                adca    #0
                 bra     cm_f1
-cm_up:          subd    #CAR_SPD
+cm_up:          subb    cm_st
+                sbca    #0
 cm_f1:          std     cy
                 ldaa    cdist
-                suba    #CAR_SPD
+                suba    cm_st
                 staa    cdist
                 bne     cm_r
                 ldaa    #HB_FLOOR_H     ; (at a floor: a pause)
@@ -2381,6 +2398,22 @@ cm_f2:          deca
                 bne     cm_r
                 clr     cdir            ; (its top floor: down again)
 cm_r:           rts
+
+; cm_hurry: cm_h set if this is the center car and it's out of the view
+cm_hurry:       clr     cm_h
+                ldx     c_rec
+                cpx     #cars
+                bne     ch_r
+                ldd     cy              ; (its bottom above the view's top?)
+                addd    #CAR_H
+                subd    vt
+                bls     ch_yes
+                ldd     vt              ; (its top below the view's bottom?)
+                addd    #VIEW
+                subd    cy
+                bhi     ch_r
+ch_yes:         inc     cm_h
+ch_r:           rts
 
 ; cars_move, cars_draw: each car (its record copied in, then back)
 cars_move:      ldx     #cars
@@ -2452,11 +2485,11 @@ car_init:       fdb     CAR_Y0
                 fdb     CAR_Y0+(SIDE_F+1)*HB_FLOOR_H
                 fcb     0, 10, HB_FLOOR_H, SIDE_F+1
                 fdb     0
-                fcb     0, SIDE_L_B, SIDE_F, NFL-1, 45, 0
+                fcb     0, SIDE_L_B, SIDE_F, NFL-1, 90, 0
                 fdb     CAR_Y0+(NFL-1)*HB_FLOOR_H
                 fcb     $FF, 50, HB_FLOOR_H, NFL-1
                 fdb     0
-                fcb     0, SIDE_R_B, SIDE_F, NFL-1, 20, 0
+                fcb     0, SIDE_R_B, SIDE_F, NFL-1, 65, 0
 
 ; view_follow: the center car leaving the view (not already scrolling): the
 ; next view, that way
