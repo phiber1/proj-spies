@@ -18,7 +18,8 @@
 ;   1-8   scroll speed (lines an update: 1, 2, 3, 4, 6, 8, 12, 16)
 ;   R     the secret doors placed anew
 ;   L     the next level (1-6: 5 to 10 secret doors), placed anew
-;   S     enemy spies: none, one a floor, two a floor (one each side)
+;   S     the enemies placed anew (one a floor on the narrow floors, on
+;         either side; on the wide ones none, one or two)
 ;
 ; Enemy spies walk their floor's stretch of doors (a pixel every second
 ; update), now and then duck or jump, and fire: at most three shots each
@@ -76,20 +77,23 @@ S_OK            equ     15
 NSHOT           equ     3               ; shots each (in flight at most)
 NPOOL           equ     18              ; shots in all (a pool: 6 enemies'
                                         ; ... worth: those near are few)
-HREC            equ     15              ; a shot's record:
+HREC            equ     16              ; a shot's record:
 H_ON            equ     0               ; ... flying,
-H_X             equ     1               ; ... x,
-H_DIR           equ     2               ; ... way ($01, $FF),
-H_ROW           equ     3               ; ... row (2),
-H_MIN           equ     5               ; ... its stretch,
-H_MAX           equ     6
-H_OX            equ     7               ; ... as drawn: x, line, drawn
-H_OL            equ     8
-H_OK            equ     9
-H_OWN           equ     10              ; ... whose (the enemy's number),
-H_SAVE          equ     11              ; ... the 4 bytes under it as drawn
-SHOT_ROW        equ     10              ; (rows below an enemy's top)
-SHOT_SPD        equ     3               ; (pixels an update)
+H_X             equ     1               ; ... x (8.8: whole, fraction),
+H_XF            equ     2
+H_DIR           equ     3               ; ... way ($01, $FF),
+H_ROW           equ     4               ; ... row (2),
+H_MIN           equ     6               ; ... its range,
+H_MAX           equ     7
+H_OX            equ     8               ; ... as drawn: x, line, drawn
+H_OL            equ     9
+H_OK            equ     10
+H_OWN           equ     11              ; ... whose (the enemy's number),
+H_SAVE          equ     12              ; ... the 4 bytes under it as drawn
+SHOT_ROW        equ     10              ; (rows below an enemy's top: its
+SHOT_ROWD       equ     22              ; ... chest standing, crouching: a
+                                        ; ... crouch is under the first, a
+                                        ; ... jump over the second)
 NCAR            equ     3               ; the cars: the center one, and
                                         ; ... one each side on the lower floors
 CAR_Y0          equ     HB_TOP+HB_FLOOR_H-4-CAR_H+2 ; (its floor level with
@@ -143,6 +147,11 @@ rkey            rmb     1               ; R held, L held, S held
 lkey            rmb     1
 skey            rmb     1
 sh_new          rmb     1               ; shots_draw: old places (0), new (1)
+d_spd           rmb     2               ; the level's enemies: shots' speed
+d_fbase         rmb     1               ; ... (8.8), updates between shots
+d_fmask         rmb     1               ; ... (base + random AND mask), a
+d_jump          rmb     1               ; ... jump's chance, a jump's or a
+d_duck          rmb     1               ; ... crouch's (out of 256)
 hits            rmb     1               ; hits on us (BCD; for now: shown),
 hits_d          rmb     1               ; ... changed
 spf             rmb     1               ; enemies a floor (0-2)
@@ -235,6 +244,7 @@ start:          sei
                 std     seed
                 ldaa    #1
                 staa    lvl
+                jsr     set_level
                 jsr     place_secrets
                 ldaa    #1
                 staa    spf
@@ -363,6 +373,40 @@ kr_f1:          cmpa    rkey
                 staa    first
 kr_r:           rts
 
+; set_level: the level's enemies (d_tab by lvl, the 6th and on alike):
+; level 1 easy (slow shots, seldom, hardly a jump or a crouch); each
+; level on a little more
+set_level:      ldab    lvl
+                cmpb    #6
+                bls     sl_f1
+                ldab    #6
+sl_f1:          decb
+                ldaa    #6
+                mul
+                addd    #d_tab
+                std     sp_s
+                ldx     sp_s
+                ldd     0,x
+                std     d_spd
+                ldd     2,x
+                std     d_fbase
+                ldd     4,x
+                std     d_jump
+                rts
+;               shots' speed, wait between shots (base, mask), jump, duck
+d_tab:          fdb     $0100
+                fcb     90, 63, 24, 48
+                fdb     $0140
+                fcb     75, 63, 32, 64
+                fdb     $0180
+                fcb     60, 63, 40, 80
+                fdb     $01C0
+                fcb     50, 31, 48, 96
+                fdb     $0200
+                fcb     40, 31, 56, 112
+                fdb     $0240
+                fcb     30, 31, 64, 128
+
 ; key_l: L pressed: the next level (1-6), its secret doors placed
 key_l:          ldaa    #$FF-$10        ; (column 4, row 1)
                 staa    P1DAT
@@ -384,6 +428,7 @@ kl_f1:          cmpa    lkey
                 bcs     kl_f2
                 ldaa    #1
 kl_f2:          staa    lvl
+                jsr     set_level
                 jsr     place_secrets
                 ldaa    #1
                 staa    first
@@ -666,13 +711,7 @@ ks_f1:          cmpa    skey
                 staa    skey
                 tsta
                 beq     ks_r
-                ldaa    spf
-                inca
-                cmpa    #3
-                bcs     ks_f2
-                clra
-ks_f2:          staa    spf
-                jsr     spies_init
+                jsr     spies_init      ; (the enemies placed anew)
                 ldaa    #1
                 staa    first           ; (everything drawn again)
 ks_r:           rts
@@ -693,35 +732,60 @@ si_b1:          clr     H_ON,x
                 abx
                 cpx     #shots+NPOOL*HREC
                 bne     si_b1
-                ldaa    spf
-                beq     si_r
+                ldaa    #2              ; (two records a floor: left, right)
+                staa    spf
                 clr     sp_l            ; (the floor)
-                ldx     #spies
-si_b2:          stx     sp_rec
-                ldab    sp_l            ; (side: the floor's parity, or both)
-                andb    #1
-                ldaa    spf
-                cmpa    #2
-                bne     si_f1
-                clrb
-si_f1:          bsr     si_one
-                ldaa    spf
-                cmpa    #2
-                bne     si_f2
-                ldx     sp_rec
-                ldab    #SREC
-                abx
-                stx     sp_rec
+si_b2:          ldaa    sp_l            ; (its left record)
+                ldab    #2*SREC
+                mul
+                addd    #spies
+                std     sp_v
+                ldaa    sp_l            ; the narrow floors: one, either side
+                cmpa    #SIDE_F
+                bcc     si_wide
+                bsr     si_bit          ; (the random numbers' top bits:
+                bsr     si_put          ; ... the low ones run in step)
+                bra     si_nx
+si_wide:        jsr     rnd             ; the wide ones: none, one, or two
+                tab
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                cmpb    #3
+                beq     si_wide
+                tstb
+                beq     si_nx
+                cmpb    #1
+                bne     si_two
+                bsr     si_bit          ; (one: either side)
+                bsr     si_put
+                bra     si_nx
+si_two:         clrb                    ; (two: both)
+                bsr     si_put
                 ldab    #1
-                bsr     si_one
-si_f2:          ldx     sp_rec
-                ldab    #SREC
-                abx
-                inc     sp_l
+                bsr     si_put
+si_nx:          inc     sp_l
                 ldaa    sp_l
                 cmpa    #NFLOORS
                 bcs     si_b2
 si_r:           rts
+; si_bit: B = 0 or 1 at random (a top bit)
+si_bit:         jsr     rnd
+                clrb
+                asla
+                rolb
+                rts
+; si_put: B = side: the floor's record for it (left + B * SREC), placed
+si_put:         pshb
+                ldaa    #SREC
+                mul
+                addd    sp_v
+                std     sp_rec
+                pulb
+                bra     si_one
 ; si_one: B = side (0 left, 1 right): enemy sp_rec on floor sp_l
 si_one:         stab    sp_t
                 ldaa    sp_l            ; (its stretch)
@@ -763,7 +827,7 @@ so_f1:          ldaa    0,x
 ; spies_move: each enemy: a jump or a duck under way, or now and then
 ; begun; else a pixel along its stretch every second update (turning at
 ; its ends); its pose; and it fires when its time comes (a shot free)
-JUMP_T          equ     16
+JUMP_T          equ     20              ; (updates of a jump: up 12 lines)
 spies_move:     jsr     sp_range        ; (only those near the view)
                 ldx     sp_first
                 cpx     sp_last
@@ -785,17 +849,17 @@ smv_f1:         tst     S_DT,x
                 dec     S_DT,x
                 bra     smv_pose
 smv_f2:         dec     S_WT,x          ; (now and then: a jump, a duck: at
-                bne     smv_walk        ; ... its own times)
-                jsr     rnd
-                ldx     sp_rec
+                bne     smv_walk        ; ... its own times; how likely: the
+                jsr     rnd             ; ... level's (d_jump, d_duck: out
+                ldx     sp_rec          ; ... of 256))
                 tba
                 anda    #63
                 adda    #40
                 staa    S_WT,x
-                andb    #$C0
-                beq     smv_j           ; (a quarter: a jump; a quarter: a
-                cmpb    #$40            ; ... duck; else on walking)
-                bne     smv_walk
+                cmpb    d_jump
+                bcs     smv_j
+                cmpb    d_duck
+                bcc     smv_walk
                 ldaa    #30
                 staa    S_DT,x
                 bra     smv_pose
@@ -828,13 +892,11 @@ smv_p1:         ldaa    S_X,x
                 lsra
                 anda    #1
 smv_p2:         staa    S_POSE,x
-                tst     S_DT,x          ; (fire: not ducking)
-                bne     smv_nx
-                dec     S_FT,x
-                bne     smv_nx
-                jsr     rnd
-                andb    #31
-                addb    #40
+                dec     S_FT,x          ; (fire: when its time comes, standing
+                bne     smv_nx          ; ... or crouching; the next time:
+                jsr     rnd             ; ... the level's wait)
+                andb    d_fmask
+                addb    d_fbase
                 ldx     sp_rec
                 stab    S_FT,x
                 jsr     fire
@@ -906,14 +968,22 @@ fr_f1:          suba    #4
                 cmpa    sp_t
                 bcs     fr_no
 fr_f2:          psha
-                ldd     S_ROW,x
-                addd    #SHOT_ROW
+                ldd     S_ROW,x         ; (at its chest: standing, or low,
+                addd    #SHOT_ROW       ; ... crouching)
                 std     sp_d
+                ldaa    S_POSE,x
+                cmpa    #2
+                bne     fr_f3
+                ldd     sp_d
+                addd    #SHOT_ROWD-SHOT_ROW
+                std     sp_d
+fr_f3:
                 ldaa    S_DIR,x
                 ldx     sp_s
                 staa    H_DIR,x
                 pula
                 staa    H_X,x
+                clr     H_XF,x
                 ldd     sp_d
                 std     H_ROW,x
                 ldd     sp_t
@@ -980,23 +1050,24 @@ hs_r:           rts
 s_hits:         fcc     "HITS"
                 fcb     0
 
-; shots_move: each shot SHOT_SPD pixels its way; past its range: gone
+; shots_move: each shot its way by the level's speed (d_spd, 8.8);
+; past its range (the building's sides): gone
 shots_move:     ldx     #shots
 shm_b1:         tst     H_ON,x
                 beq     shm_nx
-                ldaa    H_DIR,x
+                ldd     H_X,x
+                tst     H_DIR,x
                 bmi     shm_l
-                ldaa    H_X,x
-                adda    #SHOT_SPD
+                addd    d_spd
+                bcs     shm_off
                 cmpa    H_MAX,x
                 bhi     shm_off
                 bra     shm_s
-shm_l:          ldaa    H_X,x
-                suba    #SHOT_SPD
+shm_l:          subd    d_spd
                 bcs     shm_off
                 cmpa    H_MIN,x
                 bcs     shm_off
-shm_s:          staa    H_X,x
+shm_s:          std     H_X,x
                 bra     shm_nx
 shm_off:        clr     H_ON,x
 shm_nx:         ldab    #HREC
@@ -1425,20 +1496,30 @@ sf_src:         ldaa    sp_l
                 std     sp_s
                 ldx     sp_s
                 rts
-jumptab:        fcb     0, 2, 4, 5, 6, 7, 8, 8, 8, 8, 7, 6, 5, 4, 2, 1, 0
+jumptab:        fcb     0, 2, 4, 6, 8, 9, 10, 11, 12, 12, 12, 12, 12, 11, 10, 9
+                fcb     8, 6, 4, 2, 0
 
 ; shots_draw: each shot: sh_new 0: its old place given the background;
 ; 1: its new drawn (4 white pixels, 2 lines, over its floor's door line)
-shots_draw:     ldx     #shots
-sh_b1:          stx     sp_rec
-                tst     sh_new          ; (old places: those drawn; new:
-                bne     sh_f1           ; ... those flying)
+shots_draw:     tst     sh_new          ; (old places: those drawn, last
+                bne     sh_new1         ; ... first: one drawn over another
+                ldx     #shots+(NPOOL-1)*HREC   ; ... saved some of it)
+sh_b0:          stx     sp_rec
                 tst     H_OK,x
-                bne     sh_go
-                bra     sh_nx
-sh_f1:          tst     H_ON,x
+                beq     sh_n0
+                jsr     shot_draw
+sh_n0:          ldd     sp_rec
+                subd    #HREC
+                std     sp_rec
+                ldx     sp_rec
+                cpx     #shots-HREC
+                bne     sh_b0
+                rts
+sh_new1:        ldx     #shots          ; (new places: those flying)
+sh_b1:          stx     sp_rec
+                tst     H_ON,x
                 beq     sh_nx
-sh_go:          jsr     shot_draw
+                jsr     shot_draw
 sh_nx:          ldx     sp_rec
                 ldab    #HREC
                 abx

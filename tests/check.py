@@ -5,7 +5,7 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   screen   the screen after every update, byte for byte, against a model
            built from memory (the building's rows and patterns, the
            elevator cars, the enemies as drawn, their shots over them all):
-           with one enemy a floor and with two, the view scrolling
+           with two sets of enemies, the view scrolling
   cars     no elevator car cut by the scroll's lines: each car whole, as
            drawn, just before the cars are drawn again (the beam would
            see a cut one)
@@ -33,7 +33,7 @@ PATS, CAR, ART = block('hb_pats'), block('car_art'), block('spy_art')
 CAR_EMPTY = block('car_empty')
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
 VIEW = 176
-NPOOL, HREC = 18, 15
+NPOOL, HREC = 18, 16
 SHOTM = [(0xFF, 0), (0x3F, 0xC0), (0x0F, 0xF0), (0x03, 0xFC)]
 
 # the DECB binary's segments, each to a raw file loaded at its address
@@ -83,16 +83,16 @@ def model(vt, cars, spies, shots, rows, slots):
                 exp[L][b] = (bg[b] & a[2*k]) | a[2*k+1]
     for j in range(NPOOL):
         h = shots[j*HREC:(j+1)*HREC]
-        if not h[9]: continue
-        ox, m = h[7], SHOTM[h[7] & 3]       # (white over whatever's there)
-        for L in (h[8], h[8] + 1):
+        if not h[10]: continue
+        ox, m = h[8], SHOTM[h[8] & 3]       # (white over whatever's there)
+        for L in (h[9], h[9] + 1):
             if 0 <= L < VIEW:
                 exp[L][ox >> 2] |= m[0]
                 exp[L][(ox >> 2) + 1] |= m[1]
     return exp
 
 def t_screen():
-    for what, keys in (('one enemy a floor', ['type:2']), ('two a floor', ['type:2', 'frames:20', 'type:S'])):
+    for what, keys in (('the first enemies', ['type:2']), ('others (S)', ['type:2', 'frames:20', 'type:S'])):
         n = 900
         cmds = keys + [f'until:{at("lp_end")}']
         for k in range(n):

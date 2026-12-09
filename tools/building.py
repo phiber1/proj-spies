@@ -18,7 +18,7 @@ Public domain (Unlicense)."""
 import random
 
 FLOOR_H = 56            # lines a floor: slab, wall, frame tops, doors
-SLAB, WALL, FRAME = 4, 10, 2
+SLAB, WALL, FRAME = 4, 6, 2     # (doors tall: a jump stays in front of them)
 DOOR = FLOOR_H - SLAB - WALL - FRAME
 NFLOORS = 12
 SKY = 24                # rows of sky above the roof
@@ -116,15 +116,15 @@ ENEMY = {               # the enemy spies' poses: 8 pixels, rows doubled
         "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
         ".WWWWWW.", "WWWWWWWW", "WWWWWWWW", "OWWWWWWO", ".WWWWWW.",
         ".WWWWWW.", ".WW..WW.", ".WW..WW.", ".WW..WW.", ".WW..WW.",
-        "BBB..BBB"],
+        "WWW..WWW"],
     "walk2": [
         "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
         ".WWWWWW.", "WWWWWWWW", "WWWWWWWW", "OWWWWWWO", ".WWWWWW.",
         ".WWWWWW.", "..WWWW..", "..WWWW..", "..W..W..", ".WW..WW.",
-        "BB....BB"],
+        "WW....WW"],
     "duck": ["........"] * 6 + [
         "..WWWW..", ".WWWWWW.", "..OOOO..", ".WWWWWW.", "WWWWWWWW",
-        "WWWWWWWW", "OWWWWWWO", ".WW..WW.", ".WW..WW.", "BBB..BBB"],
+        "WWWWWWWW", "OWWWWWWO", ".WW..WW.", ".WW..WW.", "WWW..WWW"],
 }
 SPY_ROW = 20            # an enemy's top, rows below its floor's top
 SPY_H = 32
