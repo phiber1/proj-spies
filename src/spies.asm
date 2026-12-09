@@ -91,9 +91,9 @@ SHOT_ROW        equ     10              ; (rows below an enemy's top)
 SHOT_SPD        equ     3               ; (pixels an update)
 NCAR            equ     3               ; the cars: the center one, and
                                         ; ... one each side on the lower floors
-CAR_Y0          equ     HB_TOP+HB_FLOOR_H-4-CAR_H+1 ; (its floor level with
-                                        ; ... floor 0's: its last line on
-                                        ; ... the slab's first)
+CAR_Y0          equ     HB_TOP+HB_FLOOR_H-4-CAR_H+2 ; (its floor level with
+                                        ; ... floor 0's: its floor's two
+                                        ; ... lines on the slab's first two)
 
                 org     BSS
 vt              rmb     2               ; the view's top row (building)

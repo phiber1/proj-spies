@@ -59,8 +59,11 @@ def doors(f):
 
 
 def line(f, kind, marked=()):
-    """the 128 pixels of a line of floor f"""
+    """the 128 pixels of a line of floor f (its slab, under it, as wide as
+    the floor below where the building steps out: that floor's roof)"""
     m = margin(f)
+    if kind == "slab" and f + 1 < NFLOORS:
+        m = min(m, margin(f + 1))
     px = [K] * 128
     if kind == "sky":
         return px
