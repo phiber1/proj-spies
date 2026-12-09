@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""building.py: HI-RISE SPIES's building (build/spies_bld.inc): its line
+patterns, the elevator car, the enemies' art.
+
+The building as line patterns, as BUMPER JUMPER's road: every line of
+the building is one of a few dozen 32-byte lines (RG6 artifact color:
+128 pixels a line, 2 bits each), and the building is a table of pattern
+numbers, a byte a row.  The game scrolls by drawing only the screen
+lines whose pattern changes.
+
+    python3 tools/building.py > build/spies_bld.inc
+
+Colors (artifact, at color phase 0): K black 00, B blue 01, O orange 10,
+W white 11.
+
+Public domain (Unlicense)."""
+
+import random
+
+FLOOR_H = 56            # lines a floor: slab, wall, frame tops, doors
+SLAB, WALL, FRAME = 4, 10, 2
+DOOR = FLOOR_H - SLAB - WALL - FRAME
+NFLOORS = 12
+SKY = 24                # rows of sky above the roof
+ROOF = 8
+STREET = 24             # rows below the ground floor
+SHAFT_L, SHAFT_R = 56, 72   # the elevator shaft: pixels SHAFT_L .. SHAFT_R-1
+SIDE_F = 8              # the floors from here down: a shaft each side too
+SIDES = [(8, 24), (104, 120)]
+DOOR_W, DOOR_STEP = 10, 13
+
+K, B, O, W = 0, 1, 2, 3
+
+
+def margin(f):
+    """the building's margin (pixels each side) on floor f (0 = top)"""
+    return 24 if f < 4 else 12 if f < 8 else 4
+
+
+def shafts(f):
+    """floor f's elevator shafts: (first pixel, past the last)"""
+    return [(SHAFT_L, SHAFT_R)] + (SIDES if f >= SIDE_F else [])
+
+
+def doors(f):
+    """the door columns (left pixels) on floor f: as many as fit between
+    the building's sides and the shafts, centered in each stretch"""
+    m = margin(f)
+    edges = [m] + [e for s in sorted(shafts(f)) for e in s] + [128 - m]
+    out = []
+    for a, b in zip(edges[0::2], edges[1::2]):
+        a, b = a + 3, b - 3
+        n = (b - a + 3) // DOOR_STEP
+        if n <= 0:
+            continue
+        x = a + (b - a - (n * DOOR_STEP - 3)) // 2
+        out += [x + i * DOOR_STEP for i in range(n)]
+    return out
+
+
+def line(f, kind, marked=()):
+    """the 128 pixels of a line of floor f"""
+    m = margin(f)
+    px = [K] * 128
+    if kind == "sky":
+        return px
+    for x in range(m, 128 - m):
+        px[x] = W if kind in ("slab", "roof", "street") else K
+    if kind == "street":
+        return [W] * 128
+    if kind not in ("roof",):
+        px[m] = px[128 - m - 1] = W                 # the building's sides
+        for sl, sr in shafts(f):
+            for x in range(sl, sr):                 # a shaft: open,
+                px[x] = K
+            px[sl] = px[sr - 1] = W                 # ... its walls,
+            px[sl + 7] = W                          # ... its cable
+    if kind == "frame":
+        for d in doors(f):
+            for x in range(d, d + DOOR_W):
+                px[x] = W
+    if kind == "door":
+        for i, d in enumerate(doors(f)):
+            px[d] = px[d + DOOR_W - 1] = W
+            for x in range(d + 1, d + DOOR_W - 1):
+                px[x] = O if i in marked else B
+    return px
+
+
+CAR_H = 44              # the elevator car: lines (its floor on the slab)
+SPY = [                 # the rider (our spy: no hat, unlike the enemies, so he
+    "........",         # ... stands out): 8 pixels, each row two lines
+    "..WWWW..",
+    "..WWWW..",
+    "..WWWW..",
+    "...WW...",
+    ".BBBBBB.",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "WBBBBBBW",
+    ".BBBBBB.",
+    ".BBBBBB.",
+    ".BB..BB.",
+    ".BB..BB.",
+    ".BB..BB.",
+    ".OO..OO.",
+    "OOO..OOO",
+]
+
+
+ENEMY = {               # the enemy spies' poses: 8 pixels, rows doubled
+    "walk1": [
+        "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
+        ".WWWWWW.", "WWWWWWWW", "WWWWWWWW", "OWWWWWWO", ".WWWWWW.",
+        ".WWWWWW.", ".WW..WW.", ".WW..WW.", ".WW..WW.", ".WW..WW.",
+        "BBB..BBB"],
+    "walk2": [
+        "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
+        ".WWWWWW.", "WWWWWWWW", "WWWWWWWW", "OWWWWWWO", ".WWWWWW.",
+        ".WWWWWW.", "..WWWW..", "..WWWW..", "..W..W..", ".WW..WW.",
+        "BB....BB"],
+    "duck": ["........"] * 6 + [
+        "..WWWW..", ".WWWWWW.", "..OOOO..", ".WWWWWW.", "WWWWWWWW",
+        "WWWWWWWW", "OWWWWWWO", ".WW..WW.", ".WW..WW.", "BBB..BBB"],
+}
+SPY_ROW = 20            # an enemy's top, rows below its floor's top
+SPY_H = 32
+
+
+def spy_art():
+    """each pose (walk1, walk2, duck), shift 0-3, row 0-15: over 12 pixels,
+    each byte's mask (11: the background stays) then its art"""
+    col = {"B": B, "O": O, "W": W}
+    out = []
+    for pose in ("walk1", "walk2", "duck"):
+        for sh in range(4):
+            for row in ENEMY[pose]:
+                m = [3] * 12
+                a = [0] * 12
+                for i, ch in enumerate(row):
+                    if ch != ".":
+                        m[sh + i] = 0
+                        a[sh + i] = col[ch]
+                pk = lambda v: [int("".join(f"{c:02b}" for c in v[b * 4:b * 4 + 4]), 2) for b in range(3)]
+                pm, pa = pk(m), pk(a)
+                out.append([pm[0], pa[0], pm[1], pa[1], pm[2], pa[2]])
+    return out
+
+
+def car():
+    """the car's lines: 16 pixels (4 bytes) each, the rider inside"""
+    col = {".": K, "B": B, "O": O, "W": W}
+    out = []
+    for y in range(CAR_H):
+        if y < 2 or y >= CAR_H - 2:
+            px = [W] * 16
+        else:
+            px = [W] + [K] * 14 + [W]
+            r = (y - (CAR_H - 2 - 2 * len(SPY))) // 2
+            if 0 <= r < len(SPY):
+                for i, ch in enumerate(SPY[r]):
+                    px[4 + i] = col[ch]
+        v = 0
+        out.append(bytes(int("".join(f"{c:02b}" for c in px[b * 4:b * 4 + 4]), 2)
+                         for b in range(4)))
+    return out
+
+
+def pack(px):
+    out = []
+    for b in range(32):
+        v = 0
+        for k in range(4):
+            v = (v << 2) | px[b * 4 + k]
+        out.append(v)
+    return bytes(out)
+
+
+def main():
+    rnd = random.Random(7)
+    pats, index, rows = [], {}, []
+
+    def use(px, n):
+        p = pack(px)
+        if p not in index:
+            index[p] = len(pats)
+            pats.append(p)
+        rows.extend([index[p]] * n)
+
+    use(line(0, "sky"), SKY)
+    use(line(0, "roof"), ROOF)
+    floors = []         # each floor: its door rows' first row, door pattern
+    for f in range(NFLOORS):
+        use(line(f, "wall"), WALL)
+        use(line(f, "frame"), FRAME)
+        floors.append((len(rows), len(pats) if pack(line(f, "door")) not in index
+                       else index[pack(line(f, "door"))]))
+        use(line(f, "door"), DOOR)
+        use(line(f, "slab"), SLAB)
+    use(line(0, "street"), STREET)
+
+    print("; spies_bld.inc: made by tools/building.py (the building, the car, the art)")
+    print(f"HB_ROWS         equ     {len(rows)}")
+    print(f"HB_NPAT         equ     {len(pats)}")
+    print(f"HB_FLOOR_H      equ     {FLOOR_H}")
+    print(f"HB_TOP          equ     {SKY + ROOF}  ; (the top floor's first row)")
+    print("hb_pats:")
+    for p in pats:
+        print("                fcb     " + ",".join(f"${v:02X}" for v in p))
+    print(f"NFLOORS         equ     {NFLOORS}")
+    print(f"DOOR_LINES      equ     {DOOR}")
+    print(f"NSLOT           equ     10  ; (floors with secret doors at most: their")
+    print(f"                                ; ... door lines made at run time)")
+    print(f"HB_SLOT0        equ     {len(pats)}  ; (the first's pattern number)")
+    print("hb_floor:                        ; each floor (8 bytes): its door rows'")
+    print("                                 ; ... first, its doors' pattern, its doors,")
+    print("                                 ; ... their list, the right group's first")
+    for f, (r, p) in enumerate(floors):
+        ds = doors(f)
+        split = sum(1 for d in ds if d < SHAFT_L)
+        print(f"                fdb     {r}")
+        print(f"                fcb     {p}, {len(ds)}")
+        print(f"                fdb     hb_doors{f}")
+        print(f"                fcb     {split}, 0")
+    for f in range(NFLOORS):
+        print(f"hb_doors{f}:                     ; a door's first byte, its fill's masks")
+        for d in doors(f):
+            b0 = (d + 1) // 4
+            m = [0, 0, 0]
+            for x in range(d + 1, d + DOOR_W - 1):
+                m[x // 4 - b0] |= 3 << (2 * (3 - x % 4))
+            print(f"                fcb     {b0}, ${m[0]:02X}, ${m[1]:02X}, ${m[2]:02X}")
+    print(f"SPY_ROW         equ     {SPY_ROW}")
+    print(f"SPY_H           equ     {SPY_H}")
+    print("hb_walk:                         ; each floor: an enemy's x range on the")
+    print("                                 ; ... left (min, max), on the right")
+    for f in range(NFLOORS):
+        m = margin(f)
+        lo = (SIDES[0][1] if f >= SIDE_F else m) + 2
+        rhi = (SIDES[1][0] if f >= SIDE_F else 128 - m) - 2 - 8
+        print(f"                fcb     {lo}, {SHAFT_L - 2 - 8}, {SHAFT_R + 2}, {rhi}")
+    print("spy_art:                         ; pose, shift, row: mask, art x 3")
+    for r in spy_art():
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print(f"CAR_H           equ     {CAR_H}")
+    print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte)")
+    print(f"SIDE_L_B        equ     {SIDES[0][0] // 4}  ; (the side shafts')")
+    print(f"SIDE_R_B        equ     {SIDES[1][0] // 4}")
+    print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")
+    print("car_art:                         ; the car's lines, 4 bytes each")
+    for r in car():
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("hb_pp:                           ; each pattern's place (then the slots')")
+    for i in range(len(pats)):
+        print(f"                fdb     hb_pats+{i * 32}")
+    for i in range(10):
+        print(f"                fdb     hb_slots+{i * 32}")
+    print("hb_bnd:                          ; rows where the pattern changes")
+    bnd = [r for r in range(1, len(rows)) if rows[r] != rows[r - 1]]
+    for i in range(0, len(bnd), 12):
+        print("                fdb     " + ",".join(str(v) for v in bnd[i:i + 12]))
+    print("                fdb     $FFFF")
+    print("hb_rows:")
+    for i in range(0, len(rows), 16):
+        print("                fcb     " + ",".join(str(v) for v in rows[i:i + 16]))
+
+
+if __name__ == "__main__":
+    main()

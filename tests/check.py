@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""check.py: headless checks of HI-RISE SPIES (build/spies.bin) in the
+VMC10 for Linux emulator (its tests/headless).  make check runs it.
+
+  screen   the screen after every update, byte for byte, against a model
+           built from memory (the building's rows and patterns, the
+           elevator cars, the enemies as drawn, their shots): with one
+           enemy a floor and with two, the view scrolling
+  cars     no elevator car cut by the scroll's lines: each car whole, as
+           drawn, just before the cars are drawn again (the beam would
+           see a cut one)
+  secrets  each level's secret doors: 4 + the level (10 at most), never
+           two in a group of doors
+  cost     the update's cycles (the test build's debug port): a still
+           view never over two frames; the scroll's shown
+"""
+import itertools, os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VMC10 = os.environ.get('VMC10', os.path.expanduser('~/vmc10-linux'))
+HEADLESS = os.path.join(VMC10, 'build', 'headless')
+ROMS = os.path.join(VMC10, 'roms')
+BUILD = os.path.join(ROOT, 'build')
+LST = open(os.path.join(BUILD, 'spies.lst')).read()
+SYM = {m[1]: int(m[2], 16) for m in re.finditer(r'(\w+) :\s+([0-9A-F]+) \S \|', LST)}
+SRC = open(os.path.join(BUILD, 'spies_bld.inc')).read()
+def const(n): return int(re.search(r'\b' + n + r'\s+equ\s+(\d+)', SRC)[1])
+def block(name):
+    lines = SRC.split(name + ':')[1].splitlines()[1:]
+    return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
+            for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
+PATS, CAR, ART = block('hb_pats'), block('car_art'), block('spy_art')
+HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
+VIEW = 176
+NPOOL, HREC = 18, 11
+SHOTM = [(0xFF, 0), (0x3F, 0xC0), (0x0F, 0xF0), (0x03, 0xFC)]
+
+# the DECB binary's segments, each to a raw file loaded at its address
+def segments():
+    b = open(os.path.join(BUILD, 'spies.bin'), 'rb').read()
+    i, out = 0, []
+    while b[i] == 0:
+        n, a = b[i+1]*256 + b[i+2], b[i+3]*256 + b[i+4]
+        f = os.path.join(BUILD, f'seg_{a:04X}.raw')
+        open(f, 'wb').write(b[i+5:i+5+n])
+        out.append(f'load:{f},{a:04X}')
+        i += 5 + n
+    return out
+LOADS = segments()
+
+def run(cmds):
+    pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'),
+           'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'), '8k', 'frames:200', 'dbgport:BE00']
+    return subprocess.run(pre + LOADS + ['pc:6000'] + cmds, capture_output=True, text=True,
+                          timeout=3000).stdout
+def mems(out): return [bytes.fromhex(h.replace(' ', '')) for h in re.findall(r'mem [0-9A-F]{4}: ([0-9A-F ]+)', out)]
+def at(name): return f'{SYM[name]:04X}'
+
+results = []
+def check(name, ok, detail):
+    results.append(ok); print(f'{"ok  " if ok else "FAIL"} {name}: {detail}'); sys.stdout.flush()
+
+def model(vt, cars, spies, shots, rows, slots):
+    """the screen as it should be: the rows' patterns, the cars, the
+    enemies as drawn, the shots"""
+    P = PATS + [slots[i*32:i*32+32] for i in range(10)]
+    exp = [bytearray(P[rows[vt+L]]) for L in range(VIEW)]
+    for c in range(3):
+        cy, sb = cars[c*14]*256 + cars[c*14+1], cars[c*14+9]
+        for r in range(CAR_H):
+            if 0 <= cy - vt + r < VIEW: exp[cy-vt+r][sb:sb+4] = CAR[r]
+    for i in range(len(spies) // 16):
+        s = spies[i*16:i*16+16]
+        if not s[3] or not s[15]: continue
+        ot = s[11]*256 + s[12]; ot -= 0x10000 if ot >= 0x8000 else 0
+        ox, op, bg = s[13], s[14], P[rows[s[0]*256 + s[1]]]
+        for L in range(max(0, ot), min(VIEW, ot + SPY_H)):
+            a = ART[(op*4 + (ox & 3))*16 + (L - ot)//2]
+            for k in range(3):
+                b = (ox >> 2) + k
+                exp[L][b] = (bg[b] & a[2*k]) | a[2*k+1]
+    for j in range(NPOOL):
+        h = shots[j*HREC:(j+1)*HREC]
+        if not h[9]: continue
+        bg, ox, m = P[rows[h[3]*256 + h[4]]], h[7], SHOTM[h[7] & 3]
+        for L in (h[8], h[8] + 1):
+            if 0 <= L < VIEW:
+                exp[L][ox >> 2] = bg[ox >> 2] | m[0]
+                exp[L][(ox >> 2) + 1] = bg[(ox >> 2) + 1] | m[1]
+    return exp
+
+def t_screen():
+    for what, keys in (('one enemy a floor', ['type:2']), ('two a floor', ['type:2', 'frames:20', 'type:S'])):
+        n = 900
+        cmds = keys + [f'until:{at("lp_end")}']
+        for k in range(n):
+            cmds += [f'until:{at("lp_end")},1', 'mem:4200,5632', f'mem:{at("vt")},2', f'mem:{at("cars")},42',
+                     f'mem:{at("spies")},384', f'mem:{at("shots")},{NPOOL*HREC}', f'mem:{at("hb_rows")},{HB_ROWS}',
+                     f'mem:{at("hb_slots")},320']
+        ms = mems(run(cmds))
+        bad, first = 0, None
+        for k in range(n):
+            scr, v, cars, spies, shots, rows, slots = ms[7*k:7*k+7]
+            exp = model(v[0]*256 + v[1], cars, spies, shots, rows, slots)
+            wrong = [L for L in range(VIEW) if scr[L*32:L*32+32] != exp[L]]
+            if wrong:
+                bad += 1
+                first = first or (k, wrong[:4])
+        check('screen', not bad, f'{what}: {n} updates, {bad} with lines wrong' + (f' (first: update {first[0]}, lines {first[1]})' if bad else ''))
+
+def t_cars():
+    n = 900
+    cmds = ['type:2', f'until:{at("lp_end")}']
+    for k in range(n): cmds += [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42']
+    ms = mems(run(cmds))
+    cut = 0
+    for k in range(n):
+        scr, cr = ms[2*k], ms[2*k+1]
+        for c in range(3):
+            rec = cr[c*14:c*14+14]
+            if not rec[8]: continue
+            ot = rec[6]*256 + rec[7]; ot -= 0x10000 if ot >= 0x8000 else 0
+            if any(0 <= ot + r < VIEW and scr[(ot+r)*32+rec[9]:(ot+r)*32+rec[9]+4] != CAR[r] for r in range(CAR_H)):
+                cut += 1
+    check('cars', cut == 0, f'{n} updates: {cut} times a car was cut just before its redraw')
+
+def t_secrets():
+    rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
+    ok, detail = True, []
+    for level in range(1, 7):
+        keys = ['frames:10'] + ['type:L', 'frames:30'] * (level - 1)
+        ms = mems(run(keys + ['frames:10', f'mem:{rows_sym},{HB_ROWS}', f'mem:{slots_sym},320']))
+        rows, slots = ms[0], ms[1]
+        P = PATS + [slots[i*32:i*32+32] for i in range(10)]
+        groups = []
+        for f in range(12):
+            p = P[rows[32 + f*56 + 20]]
+            px = [(p[x//4] >> (2*(3 - x % 4))) & 3 for x in range(128)]
+            for side, (a, b) in enumerate(((0, 56), (72, 128))):
+                n = sum(1 for x in range(a, b) if px[x] == 2) // 8
+                if n: groups.append(n)
+        want = min(4 + level, 10)
+        good = sum(groups) == want and all(g == 1 for g in groups)
+        ok = ok and good
+        detail.append(f'{sum(groups)}' + ('' if good else '!'))
+    check('secrets', ok, 'levels 1-6: ' + ', '.join(detail) + ' secret doors (5-10, one a group at most)')
+
+def t_cost():
+    out = run(['type:2', 'frames:4000'])
+    v = [int(m, 16) for m in re.findall(r'val=\$(\w\w)', out)]
+    i, ups, cur = 0, [], {}
+    while i < len(v) - 2:
+        if v[i] in (0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE):
+            cur[v[i]] = v[i+1]*256 + v[i+2]
+            if v[i] == 0xFE: ups.append(cur); cur = {}
+            i += 3
+        else: i += 1
+    ups = [u for u in ups if len(u) == 6][30:]
+    still = [u[0xFE] for u in ups if u[0xFD] - u[0xFA] <= 2500]
+    scroll = [u[0xFE] for u in ups if u[0xFD] - u[0xFA] > 2500]
+    over = sum(1 for x in still if x > 29868)
+    check('cost', over == 0, f'view still: avg {sum(still)//len(still)}, max {max(still)} ({over} over two frames); '
+          f'scrolling: avg {sum(scroll)//len(scroll)}, max {max(scroll)}, '
+          f'{sum(1 for x in scroll if x > 29868)} of {len(scroll)} over')
+
+if __name__ == '__main__':
+    if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
+    for t in (t_screen, t_cars, t_secrets, t_cost): t()
+    print(f'{sum(results)} of {len(results)} checks passed')
+    sys.exit(0 if all(results) else 1)
