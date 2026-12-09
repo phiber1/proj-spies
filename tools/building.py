@@ -292,6 +292,8 @@ def main():
     print(f"SIDE_L_B        equ     {SIDES[0][0] // 4}  ; (the side shafts')")
     print(f"SIDE_R_B        equ     {SIDES[1][0] // 4}")
     print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")
+    print("car_int:                         ; an empty car's inside (its walls), 4 bytes:")
+    print("                fcb     " + ",".join(f"${v:02X}" for v in car(False)[20]) + "  ; ... the same down its middle")
     print("car_tab:                         ; the cars' art: empty, us, us shooting")
     print("                fdb     car_empty, car_art, car_shr, car_shl  ; ... right, left")
     for name, rider, pose in (("car_art", True, "walk1"), ("car_empty", False, "walk1"),

@@ -168,10 +168,14 @@ p_st            rmb     1               ; ... updates of a shot's pose left,
 p_fk            rmb     1               ; ... SPACE held, the car to be drawn
 p_cd            rmb     1               ; ... anew (its art changed),
 p_rem           rmb     1               ; ... the car: lines past a floor,
-p_cfl           rmb     1               ; ... the floor
+p_cfl           rmb     1               ; ... the floor, our floor (on one)
+p_fl            rmb     1
 sp_artb         rmb     2               ; spy_draw: the art (theirs, ours),
-sp_drew         rmb     1               ; ... it drew (not unchanged)
-cm_h            rmb     1               ; car_move: hurrying, its step
+sp_drew         rmb     1               ; ... it drew (not unchanged), us in
+sp_incar        rmb     1               ; ... the car (its inside behind us)
+cm_h            rmb     1               ; car_move: hurrying, its step, the
+c0_off          rmb     1               ; ... floors the center car's been
+                                        ; ... to out of view
 cm_st           rmb     1
 p_force         rmb     1               ; us to be drawn again (an enemy drew
                                         ; ... next to us)
@@ -1299,8 +1303,9 @@ spn_no:         sec
                 rts
 
 ; spies_draw: each enemy drawn where it is now (spy_draw)
-spies_draw:     ldd     #spy_art        ; (their art)
+spies_draw:     ldd     #spy_art        ; (their art; never in a car)
                 std     sp_artb
+                clr     sp_incar
                 ldx     sp_first        ; (the range: spies_move's)
                 cpx     sp_last
                 bne     sd_b1
@@ -1479,6 +1484,8 @@ sg_c3:          addd    #SPY_H
                 ldab    sp_u0
                 abx
                 ldaa    0,x
+                ldab    sp_u0           ; (in the car: its inside's byte)
+                jsr     in_car
                 psha
                 ldaa    sp_l
                 adda    #BAR
@@ -1513,11 +1520,21 @@ sg_draw:        ldd     sp_nt           ; its lines now, on the view
                 clr     S_OK,x
                 rts
 sg_d0:          jsr     sg_door         ; its door line's 3 bytes at nb
+                ldab    sp_nb           ; ... (in the car, where the shaft
+                abx                     ; ... is: the car's inside)
+                ldaa    0,x
                 ldab    sp_nb
-                abx
-                ldd     0,x
-                std     sp_bg
+                jsr     in_car
+                staa    sp_bg
+                ldaa    1,x
+                ldab    sp_nb
+                incb
+                jsr     in_car
+                staa    sp_bg+1
                 ldaa    2,x
+                ldab    sp_nb
+                addb    #2
+                jsr     in_car
                 staa    sp_bg+2
                 ldx     sp_rec          ; its art: pose, shift
                 ldaa    S_POSE,x
@@ -1639,6 +1656,22 @@ sg_one:         ldab    sp_l
                 ldd     sp_t
                 std     0,x
                 rts
+
+; in_car: A = a background byte at byte B of a line: if the figure's
+; in the car (sp_incar: us, the car at our floor) and B is in the shaft,
+; the car's inside's byte instead (X kept)
+in_car:         tst     sp_incar
+                beq     ic_r
+                subb    #SHAFT_B
+                bcs     ic_r
+                cmpb    #4
+                bcc     ic_r
+                pshx
+                ldx     #car_int
+                abx
+                ldaa    0,x
+                pulx
+ic_r:           rts
 
 ; sg_door: X = enemy sp_rec's door line (its pattern's place)
 sg_door:        ldx     sp_rec
@@ -1918,12 +1951,10 @@ pmc_o1:         ldaa    #1              ; out: on the floor, at the shaft
                 mul
                 addd    #HB_TOP+SPY_ROW
                 std     plr+S_ROW
-                jsr     p_walk          ; (our stretch: X)
-                ldaa    1,x             ; (left: its right end; right: its
-                tst     p_side          ; ... left)
-                beq     pmc_o2
-                ldaa    0,x
-pmc_o2:         staa    plr+S_X
+                ldaa    p_cfl           ; (our floor; we walk out from the
+                staa    p_fl            ; ... car's middle, as we stand)
+                ldaa    #RIDER_X
+                staa    plr+S_X
                 clr     plr+S_POSE
                 clr     plr+S_DT
                 clr     plr+S_JT
@@ -1944,8 +1975,12 @@ pm_floor:       ldx     #plr            ; on a floor
                 ldaa    S_X,x
                 adda    p_jx
                 jsr     p_clamp         ; (takes X: our record again after)
-                staa    plr+S_X
-                clr     plr+S_POSE
+                ldab    plr+S_X         ; (not into the shaft, in the air:
+                staa    plr+S_X         ; ... at its edge we only go up and
+                jsr     p_inshaft       ; ... down)
+                bcc     pmf_j3
+                stab    plr+S_X
+pmf_j3:         clr     plr+S_POSE
                 jmp     pm_end
 pmf_f1:         tst     p_st            ; (a shot's pose: held a moment)
                 beq     pmf_f2
@@ -1975,9 +2010,11 @@ pmf_f4:         ldx     #plr
                 tst     S_DT,x
                 beq     pmf_f5
                 jmp     pm_pose
-pmf_f5:         ldab    joy             ; (W: a jump: up, or that way)
-                bitb    #J_UP
+pmf_f5:         ldab    joy             ; (W: a jump: up, or that way; not
+                bitb    #J_UP           ; ... in the shaft)
                 beq     pmf_f6
+                jsr     p_inshaft
+                bcs     pmf_f6
                 ldaa    #JUMP_T
                 staa    S_JT,x
                 clra
@@ -2000,11 +2037,12 @@ pmf_f6:         bitb    #J_LEFT|J_RIGHT ; (A, S: a pixel that way)
                 ldaa    #1
 pmf_w1:         staa    S_DIR,x
                 adda    S_X,x
-                jsr     p_clamp         ; (our stretch's ends: at the shaft's,
-                bcc     pmf_w2          ; ... the car at our floor: in)
-                jsr     p_enter
-                bra     pm_end
-pmf_w2:         staa    plr+S_X
+                jsr     p_clamp         ; (our stretch: to the car's middle
+                staa    plr+S_X         ; ... if it's at our floor)
+                cmpa    #RIDER_X        ; (there: in it; walking still, out
+                bne     pm_pose         ; ... the other side next)
+                jsr     p_into
+                jmp     pm_end
 pm_pose:        ldx     #plr            ; our pose: shooting (standing 3,
                 tst     p_st            ; ... crouching 5, +1 left);
                 beq     po_f1           ; ... crouching 2; walking 0, 1
@@ -2031,18 +2069,14 @@ pm_end:         tst     p_cd            ; (the car's art changed: drawn anew)
                 std     cars+6
 pme_r:          rts
 
-; p_walk: X = our floor's stretch on our side (hb_walk: lo, hi)
-p_walk:         ldd     plr+S_ROW
-                subd    #HB_TOP+SPY_ROW
-                clrb                    ; (floor: rows / 56)
-                stab    sp_cnt
-                ldd     plr+S_ROW
-                subd    #HB_TOP+SPY_ROW
-pw_b1:          subd    #HB_FLOOR_H
-                bcs     pw_f1
-                inc     sp_cnt
-                bra     pw_b1
-pw_f1:          ldaa    sp_cnt
+; p_walk: X = our floor's stretch on our side (hb_walk: lo, hi); our side
+; by our x (left of the car's middle, or right)
+p_walk:         clr     p_side
+                ldaa    plr+S_X
+                cmpa    #RIDER_X
+                bls     pw_f0
+                inc     p_side
+pw_f0:          ldaa    p_fl
                 ldab    #4
                 mul
                 addd    #hb_walk
@@ -2054,50 +2088,69 @@ pw_f1:          ldaa    sp_cnt
                 inx
 pw_r:           rts
 
-; p_clamp: A = an x: kept on our stretch; carry set if it went past the
-; end at the center shaft (left side: its right end; right: its left)
+; p_clamp: A = an x: kept on our stretch, which reaches the car's middle
+; if the car's at our floor (else the shaft's edge stops us)
 p_clamp:        psha
                 jsr     p_walk
                 pula
-                cmpa    0,x
+                cmpa    0,x             ; (the far end: the building's side)
                 bcc     pk_f1
-                tst     p_side          ; (past the left end)
-                bne     pk_sh
+                tst     p_side
+                bne     pk_f2
                 ldaa    0,x
-                clc
                 rts
 pk_f1:          cmpa    1,x
-                bls     pk_ok
-                tst     p_side          ; (past the right end)
-                beq     pk_sh
+                bls     pk_f2
+                tst     p_side
+                beq     pk_f3
                 ldaa    1,x
-pk_ok:          clc
+pk_f2:          tst     p_side          ; (the shaft's end: right side, x
+                beq     pk_f4           ; ... below its low end)
+                cmpa    0,x
+                bcc     pk_ok
+pk_f3:          psha                    ; (into the shaft: the car here?)
+                jsr     p_carhere
+                pula
+                bcs     pk_ok
+                ldaa    plr+S_X         ; (no: stay)
                 rts
-pk_sh:          ldaa    plr+S_X         ; (at the shaft: stay; carry set)
+pk_f4:          cmpa    1,x             ; (left side: past its high end?)
+                bhi     pk_f3
+pk_ok:          rts
+
+; p_carhere: carry set if the center car is at our floor (stopped there)
+p_carhere:      jsr     car0_at
+                tst     p_rem
+                bne     pch_no
+                ldaa    p_cfl
+                cmpa    p_fl
+                bne     pch_no
                 sec
                 rts
+pch_no:         clc
+                rts
 
-; p_enter: at the shaft's edge, walking in: in the car if it's at our
-; floor (else we stay)
-p_enter:        jsr     car0_at
-                tst     p_rem
-                bne     pe_r
-                ldd     plr+S_ROW       ; (our floor: the car's?)
-                subd    #HB_TOP+SPY_ROW
-                clr     sp_cnt
-pe_b1:          subd    #HB_FLOOR_H
-                bcs     pe_f1
-                inc     sp_cnt
-                bra     pe_b1
-pe_f1:          ldaa    sp_cnt
-                cmpa    p_cfl
-                bne     pe_r
-                clr     p_mode          ; (in)
+; p_inshaft: carry set if any of us is in the shaft (x between the
+; stretches' ends: 46 .. 74)
+p_inshaft:      ldaa    plr+S_X
+                cmpa    #SHAFT_PX-10
+                bls     pis_no
+                cmpa    #SHAFT_PX+18
+                bcc     pis_no
+                sec
+                rts
+pis_no:         clc
+                rts
+
+; p_into: in the car's middle: in it (its art: us standing; our figure
+; under it, not taken off: the car drawn anew covers it)
+p_into:         clr     p_mode
                 clr     p_st
+                clr     plr+S_OK
                 ldaa    #1
                 staa    cars+13
                 inc     p_cd
-pe_r:           rts
+                rts
 
 ; p_fire: one of our shots (three at most, H_OWN $FF): from our gun, its
 ; way; at our chest standing, low crouching; in the car, the rider's.
@@ -2187,6 +2240,13 @@ pf_no:          clc
 ; car's art has us (our figure taken off if it was drawn)
 player_draw:    ldd     #us_art
                 std     sp_artb
+                clr     sp_incar        ; (on a floor with the car at it:
+                tst     p_mode          ; ... the car's inside behind us in
+                beq     pd_f0           ; ... the shaft)
+                jsr     p_carhere
+                bcc     pd_f0
+                inc     sp_incar
+pd_f0:
                 ldx     #plr
                 stx     sp_rec
                 tst     p_mode
@@ -2391,6 +2451,27 @@ cm_f1:          std     cy
                 staa    cdist
                 ldaa    c_pt
                 staa    cpause
+                tst     cm_h            ; (the center car out of view: two
+                beq     cm_f1a          ; ... floors on, it turns back to us)
+                inc     c0_off
+                ldaa    c0_off
+                cmpa    #2
+                bcs     cm_f1b
+                clr     c0_off
+                ldaa    cfl             ; (the floor it'd go on from: one
+                tst     cdir            ; ... back, as it turns)
+                bne     cm_t1
+                inca
+                bra     cm_t2
+cm_t1:          deca
+cm_t2:          staa    cfl
+                com     cdir
+                rts
+cm_f1a:         ldx     c_rec           ; (in view: counted afresh; only
+                cpx     #cars           ; ... the center car's)
+                bne     cm_f1b
+                clr     c0_off
+cm_f1b:
                 ldaa    cfl
                 tst     cdir
                 bne     cm_f2
@@ -2433,7 +2514,11 @@ cmv_b1:         stx     c_rec
                 bne     cmv_f1
                 jsr     car_ctl
                 bra     cmv_f2
-cmv_f1:         jsr     car_move
+cmv_f1:         cpx     #cars           ; (ours, us in its shaft, on our way
+                bne     cmv_f1a         ; ... in or out: it stays)
+                jsr     p_inshaft
+                bcs     cmv_f2
+cmv_f1a:        jsr     car_move
 cmv_f2:         jsr     car_save
                 ldx     c_rec
                 ldab    #CREC
