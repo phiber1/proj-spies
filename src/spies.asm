@@ -151,7 +151,9 @@ d_spd           rmb     2               ; the level's enemies: shots' speed
 d_fbase         rmb     1               ; ... (8.8), updates between shots
 d_fmask         rmb     1               ; ... (base + random AND mask), a
 d_jump          rmb     1               ; ... jump's chance, a jump's or a
-d_duck          rmb     1               ; ... crouch's (out of 256)
+d_duck          rmb     1               ; ... crouch's (out of 256), its stop
+d_aim           rmb     1               ; ... to shoot (gun out; fires
+                                        ; ... AIM_HOLD before its end)
 hits            rmb     1               ; hits on us (BCD; for now: shown),
 hits_d          rmb     1               ; ... changed
 spf             rmb     1               ; enemies a floor (0-2)
@@ -381,7 +383,7 @@ set_level:      ldab    lvl
                 bls     sl_f1
                 ldab    #6
 sl_f1:          decb
-                ldaa    #6
+                ldaa    #7
                 mul
                 addd    #d_tab
                 std     sp_s
@@ -392,20 +394,23 @@ sl_f1:          decb
                 std     d_fbase
                 ldd     4,x
                 std     d_jump
+                ldaa    6,x
+                staa    d_aim
                 rts
-;               shots' speed, wait between shots (base, mask), jump, duck
+;               shots' speed, wait between shots (base, mask), jump, duck,
+;               stop to shoot (the warning: it less AIM_HOLD)
 d_tab:          fdb     $0100
-                fcb     90, 63, 24, 48
+                fcb     90, 63, 24, 48, 36
                 fdb     $0140
-                fcb     75, 63, 32, 64
+                fcb     75, 63, 32, 64, 32
                 fdb     $0180
-                fcb     60, 63, 40, 80
+                fcb     60, 63, 40, 80, 28
                 fdb     $01C0
-                fcb     50, 31, 48, 96
+                fcb     50, 31, 48, 96, 24
                 fdb     $0200
-                fcb     40, 31, 56, 112
+                fcb     40, 31, 56, 112, 20
                 fdb     $0240
-                fcb     30, 31, 64, 128
+                fcb     30, 31, 64, 128, 16
 
 ; key_l: L pressed: the next level (1-6), its secret doors placed
 key_l:          ldaa    #$FF-$10        ; (column 4, row 1)
@@ -818,8 +823,9 @@ so_f1:          ldaa    0,x
                 jsr     rnd
                 ldx     sp_rec
                 andb    #63
+                addb    d_aim
+                incb
                 stab    S_FT,x
-                inc     S_FT,x
                 ldaa    #50
                 staa    S_WT,x
                 rts
@@ -828,6 +834,7 @@ so_f1:          ldaa    0,x
 ; begun; else a pixel along its stretch every second update (turning at
 ; its ends); its pose; and it fires when its time comes (a shot free)
 JUMP_T          equ     20              ; (updates of a jump: up 12 lines)
+AIM_HOLD        equ     10              ; (updates it stays after it fires)
 spies_move:     jsr     sp_range        ; (only those near the view)
                 ldx     sp_first
                 cpx     sp_last
@@ -840,10 +847,48 @@ smv_b1:         stx     sp_rec
                 bcc     smv_f0
 smv_skip:       jmp     smv_nx
 smv_f0:         ldx     sp_rec
-                tst     S_JT,x          ; (jumping, ducking: on with it)
-                beq     smv_f1
+                tst     S_JT,x          ; (jumping: on with it; its aim waits
+                beq     sm_nj           ; ... till it's down)
                 dec     S_JT,x
-                bra     smv_walk
+                ldaa    S_FT,x
+                cmpa    d_aim
+                bls     sm_wk0
+                dec     S_FT,x
+sm_wk0:         jmp     smv_walk
+sm_nj:          ldaa    S_FT,x          ; aiming: stopped, gun out (the last
+                cmpa    d_aim           ; ... d_aim updates of the count)
+                bhi     sm_norm
+                bne     sm_a1
+                ldaa    #1              ; (begun: turned toward the middle)
+                ldab    S_X,x
+                cmpb    #SHAFT_PX+4-4
+                bcs     sm_a0
+                ldaa    #$FF
+sm_a0:          staa    S_DIR,x
+sm_a1:          tst     S_DT,x          ; (crouching: it stays down through
+                beq     sm_a2           ; ... the aim)
+                ldaa    S_FT,x
+                inca
+                cmpa    S_DT,x
+                bls     sm_a1b
+                staa    S_DT,x
+sm_a1b:         dec     S_DT,x
+sm_a2:          dec     S_FT,x          ; (the shot: AIM_HOLD updates
+                ldaa    S_FT,x          ; ... before the aim's end)
+                cmpa    #AIM_HOLD
+                bne     sm_a3
+                jsr     fire
+                ldx     sp_rec
+sm_a3:          tst     S_FT,x          ; (done: the next time, the level's
+                bne     sm_a4           ; ... wait and an aim)
+                jsr     rnd
+                andb    d_fmask
+                addb    d_fbase
+                addb    d_aim
+                ldx     sp_rec
+                stab    S_FT,x
+sm_a4:          jmp     smv_pose
+sm_norm:        dec     S_FT,x
 smv_f1:         tst     S_DT,x
                 beq     smv_f2
                 dec     S_DT,x
@@ -882,7 +927,20 @@ smv_walk:       ldaa    sp_rec+1        ; (a pixel every second update, the
                 staa    S_X,x
                 bra     smv_pose
 smv_turn:       neg     S_DIR,x
-smv_pose:       clra                    ; (ducking 2; else walking 0, 1 by
+smv_pose:       tst     S_JT,x          ; (aiming, not jumping: shooting,
+                bne     smv_p0          ; ... standing 3 or crouching 5, +1
+                ldaa    S_FT,x          ; ... facing left)
+                cmpa    d_aim
+                bhi     smv_p0
+                ldaa    #3
+                tst     S_DT,x
+                beq     smv_pa
+                ldaa    #5
+smv_pa:         tst     S_DIR,x
+                bpl     smv_p2
+                inca
+                bra     smv_p2
+smv_p0:         clra                    ; (ducking 2; else walking 0, 1 by
                 tst     S_DT,x          ; ... its x)
                 beq     smv_p1
                 ldaa    #2
@@ -892,14 +950,6 @@ smv_p1:         ldaa    S_X,x
                 lsra
                 anda    #1
 smv_p2:         staa    S_POSE,x
-                dec     S_FT,x          ; (fire: when its time comes, standing
-                bne     smv_nx          ; ... or crouching; the next time:
-                jsr     rnd             ; ... the level's wait)
-                andb    d_fmask
-                addb    d_fbase
-                ldx     sp_rec
-                stab    S_FT,x
-                jsr     fire
 smv_nx:         ldx     sp_rec
                 ldab    #SREC
                 abx

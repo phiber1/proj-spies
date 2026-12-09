@@ -125,17 +125,31 @@ ENEMY = {               # the enemy spies' poses: 8 pixels, rows doubled
     "duck": ["........"] * 6 + [
         "..WWWW..", ".WWWWWW.", "..OOOO..", ".WWWWWW.", "WWWWWWWW",
         "WWWWWWWW", "OWWWWWWO", ".WW..WW.", ".WW..WW.", "WWW..WWW"],
+    # shooting, facing right: the arm out at the shot's height (row 5:
+    # lines 10-11 standing; row 11: lines 22-23 crouching), hand, gun
+    "shoot": [
+        "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
+        ".WWWWWOB", ".WWWWW..", ".WWWWW..", ".WWWWW..", ".WWWWW..",
+        ".WWWWW..", ".WW.WW..", ".WW.WW..", ".WW.WW..", ".WW.WW..",
+        "WWW.WWW."],
+    "dshoot": ["........"] * 6 + [
+        "..WWWW..", ".WWWWWW.", "..OOOO..", ".WWWWW..", "WWWWWW..",
+        ".WWWWWOB", "OWWWWW..", ".WW.WW..", ".WW.WW..", "WWW.WWW."],
 }
+ENEMY["shootl"] = [r[::-1] for r in ENEMY["shoot"]]     # (facing left)
+ENEMY["dshootl"] = [r[::-1] for r in ENEMY["dshoot"]]
+POSES = ("walk1", "walk2", "duck", "shoot", "shootl", "dshoot", "dshootl")
 SPY_ROW = 20            # an enemy's top, rows below its floor's top
 SPY_H = 32
 
 
 def spy_art():
-    """each pose (walk1, walk2, duck), shift 0-3, row 0-15: over 12 pixels,
+    """each pose (POSES: 0 walk1, 1 walk2, 2 duck, 3 shoot right, 4 left,
+    5 crouching right, 6 left), shift 0-3, row 0-15: over 12 pixels,
     each byte's mask (11: the background stays) then its art"""
     col = {"B": B, "O": O, "W": W}
     out = []
-    for pose in ("walk1", "walk2", "duck"):
+    for pose in POSES:
         for sh in range(4):
             for row in ENEMY[pose]:
                 m = [3] * 12
