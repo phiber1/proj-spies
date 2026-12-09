@@ -251,7 +251,8 @@ def main():
     for r in spy_art():
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print(f"CAR_H           equ     {CAR_H}")
-    print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte)")
+    print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte,")
+    print(f"SHAFT_PX        equ     {SHAFT_L}  ; ... pixel)")
     print(f"SIDE_L_B        equ     {SIDES[0][0] // 4}  ; (the side shafts')")
     print(f"SIDE_R_B        equ     {SIDES[1][0] // 4}")
     print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")

@@ -76,7 +76,7 @@ S_OK            equ     15
 NSHOT           equ     3               ; shots each (in flight at most)
 NPOOL           equ     18              ; shots in all (a pool: 6 enemies'
                                         ; ... worth: those near are few)
-HREC            equ     11              ; a shot's record:
+HREC            equ     15              ; a shot's record:
 H_ON            equ     0               ; ... flying,
 H_X             equ     1               ; ... x,
 H_DIR           equ     2               ; ... way ($01, $FF),
@@ -86,7 +86,8 @@ H_MAX           equ     6
 H_OX            equ     7               ; ... as drawn: x, line, drawn
 H_OL            equ     8
 H_OK            equ     9
-H_OWN           equ     10              ; ... whose (the enemy's number)
+H_OWN           equ     10              ; ... whose (the enemy's number),
+H_SAVE          equ     11              ; ... the 4 bytes under it as drawn
 SHOT_ROW        equ     10              ; (rows below an enemy's top)
 SHOT_SPD        equ     3               ; (pixels an update)
 NCAR            equ     3               ; the cars: the center one, and
@@ -292,13 +293,13 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jsr     shots_hit
                 jsr     view_follow
                 jsr     view_move
-                jsr     redraw
-                PROF    $FD             ; (the scroll's part, for a profile)
-                clr     sh_new          ; (the shots: old places first, so
-                jsr     shots_draw      ; ... none nicks a car or an enemy
-                jsr     cars_draw       ; ... drawn before it; then the cars,
-                PROF    $FB             ; ... the enemies, then the shots'
-                jsr     spies_draw      ; ... new places)
+                clr     sh_new          ; (the shots off first, before the
+                jsr     shots_draw      ; ... scroll and all: each puts back
+                jsr     redraw          ; ... what was under it; last, on
+                PROF    $FD             ; ... top of everything, again)
+                jsr     cars_draw
+                PROF    $FB
+                jsr     spies_draw
                 PROF    $FC
                 inc     sh_new
                 jsr     shots_draw
@@ -924,53 +925,38 @@ fr_f2:          psha
                 staa    H_OWN,x
 fr_no:          rts
 
-; shots_hit: each shot against the elevator cars: a car over its place
-; (its 4 pixels, its 2 rows) stops it; the center car's (ours) a hit on
-; us (counted, for now).  After the cars move (a car may come onto it)
-shots_hit:      ldx     #shots
-sht_b1:         stx     sp_rec
-                tst     H_ON,x
-                beq     sht_nx
-                ldx     #cars
-sht_b2:         stx     sp_s
-                ldab    9,x             ; (its shaft: pixels sb*4 .. +15)
-                aslb
-                aslb
-                stab    sp_t
-                ldd     0,x             ; (its rows: cy .. cy+CAR_H-1)
+; shots_hit: each shot against us (for now: the center car's rider): a
+; shot over him (its 4 pixels, its 2 rows) is gone, a hit counted.
+; Nothing else stops a shot (cars, enemies: it flies through them; only
+; the far wall).  After the cars move (ours may come onto it too)
+RIDER_X         equ     SHAFT_PX+4      ; (the rider's pixels in the car,
+RIDER_R0        equ     CAR_H-2-32      ; ... its rows)
+shots_hit:      ldd     cars            ; (his rows: cy+R0 .. cy+R0+31)
+                addd    #RIDER_R0
                 std     sp_d
-                ldx     sp_rec
-                ldaa    H_X,x           ; (across: x+3 >= left, x <= right)
-                adda    #3
-                cmpa    sp_t
-                bcs     sht_n2
-                ldaa    sp_t
-                adda    #15
-                cmpa    H_X,x
-                bcs     sht_n2
-                ldd     H_ROW,x         ; (down: row+1 >= cy, row < cy+CAR_H)
-                addd    #1
+                ldx     #shots
+sht_b1:         tst     H_ON,x
+                beq     sht_nx
+                ldaa    H_X,x           ; (across: x+3 >= his left, x <= his
+                adda    #3              ; ... right)
+                cmpa    #RIDER_X
+                bcs     sht_nx
+                ldaa    H_X,x
+                cmpa    #RIDER_X+7
+                bhi     sht_nx
+                ldd     H_ROW,x         ; (down: row+1 >= his top, row <=
+                addd    #1              ; ... his bottom)
                 subd    sp_d
-                bcs     sht_n2
-                subd    #CAR_H+1
-                bcc     sht_n2
+                bcs     sht_nx
+                subd    #32+1
+                bcc     sht_nx
                 clr     H_ON,x          ; (a hit: the shot's gone)
-                ldx     sp_s
-                cpx     #cars           ; (the center car: ours)
-                bne     sht_nx
                 ldaa    hits
                 adda    #1
                 daa
                 staa    hits
                 inc     hits_d
-                bra     sht_nx
-sht_n2:         ldx     sp_s
-                ldab    #CREC
-                abx
-                cpx     #cars+NCAR*CREC
-                bne     sht_b2
-sht_nx:         ldx     sp_rec
-                ldab    #HREC
+sht_nx:         ldab    #HREC
                 abx
                 cpx     #shots+NPOOL*HREC
                 bne     sht_b1
@@ -1459,51 +1445,24 @@ sh_nx:          ldx     sp_rec
                 cpx     #shots+NPOOL*HREC
                 bne     sh_b1
                 rts
-shot_draw:      ldd     H_ROW,x         ; (its background: the door line)
-                addd    #hb_rows
-                std     sp_s
-                ldx     sp_s
-                ldab    0,x
-                aslb
-                ldx     #hb_pp
-                abx
-                ldd     0,x
-                std     sp_bg           ; (the line's place)
-                tst     sh_new
+shot_draw:      tst     sh_new
                 bne     shd_f1
-                ldx     sp_rec          ; the old place: the background its
-                tst     H_OK,x          ; ... line shows now (the scroll may
-                beq     shd_r0          ; ... have moved the building)
-                ldd     sp_bg
-                std     sp_t
-                ldab    H_OL,x
-                clra
-                addd    vt
-                addd    #hb_rows
-                std     sp_s
-                ldx     sp_s
-                ldab    0,x
-                aslb
-                ldx     #hb_pp
-                abx
-                ldd     0,x
-                std     sp_bg
-                ldx     sp_rec
+                tst     H_OK,x          ; the old place: the 4 bytes under
+                beq     shd_r           ; ... it put back (taken off first,
+                clr     H_OK,x          ; ... before anything else is drawn)
                 ldaa    H_OX,x
                 ldab    H_OL,x
                 jsr     shd_at
-                ldx     sp_s
-                ldd     0,x
-                ldx     sp_d
-                std     0,x
-                std     ROW_BYTES,x
                 ldx     sp_rec
-                clr     H_OK,x
-shd_r0:         rts
-shd_f1:         ldx     sp_rec
-                tst     H_ON,x
-                beq     shd_r
-                ldd     H_ROW,x         ; the new: on the view?
+                ldd     H_SAVE,x
+                std     sp_t
+                ldd     H_SAVE+2,x
+                ldx     sp_d
+                std     ROW_BYTES,x
+                ldd     sp_t
+                std     0,x
+shd_r:          rts
+shd_f1:         ldd     H_ROW,x         ; the new: on the view?
                 subd    vt
                 bmi     shd_r
                 std     sp_t
@@ -1515,24 +1474,32 @@ shd_f1:         ldx     sp_rec
                 staa    H_OX,x
                 inc     H_OK,x
                 jsr     shd_at
-                ldx     sp_rec          ; (white over the background, at
-                ldab    H_X,x           ; ... its shift)
-                andb    #3
+                ldx     sp_d            ; (the bytes under it saved)
+                ldd     0,x
+                std     sp_t
+                ldd     ROW_BYTES,x
+                ldx     sp_rec
+                std     H_SAVE+2,x
+                ldd     sp_t
+                std     H_SAVE,x
+                ldab    H_X,x           ; (white over whatever's there, at
+                andb    #3              ; ... its shift)
                 aslb
                 ldx     #shotm
                 abx
-                stx     sp_t
-                ldx     sp_s
                 ldd     0,x
-                ldx     sp_t
-                oraa    0,x
-                orab    1,x
+                std     sp_v
                 ldx     sp_d
+                ldd     0,x
+                oraa    sp_v
+                orab    sp_v+1
                 std     0,x
+                ldd     ROW_BYTES,x
+                oraa    sp_v
+                orab    sp_v+1
                 std     ROW_BYTES,x
-shd_r:          rts
-; shd_at: A = x, B = line: sp_d its 2 bytes on the screen, sp_s on the
-; background's line (sp_bg)
+                rts
+; shd_at: A = x, B = line: sp_d its 2 bytes on the screen
 shd_at:         lsra
                 lsra
                 staa    sp_l
@@ -1544,10 +1511,6 @@ shd_at:         lsra
                 addb    sp_l
                 adca    #0
                 std     sp_d
-                ldd     sp_bg
-                addb    sp_l
-                adca    #0
-                std     sp_s
                 rts
 shotm:          fcb     $FF,$00, $3F,$C0, $0F,$F0, $03,$FC   ; (4 white pixels)
 
