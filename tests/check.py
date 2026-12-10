@@ -14,6 +14,7 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
            see a cut one)
   view     a ride on a car's roof down the building: the view follows,
            no shaking, us always on it
+  return   the empty center car, gone up out of view, comes back down
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -76,11 +77,12 @@ def model(vt, cars, spies, shots, rows, slots, us):
         cy, sb, top = cars[c*14]*256 + cars[c*14+1], cars[c*14+9], HB_TOP + cars[c*14+10]*FLOOR_H
         for r in range(max(top, vt), min(cy, vt + VIEW)):
             exp[r-vt][sb+1] |= 0x03
-    for c in range(3):
+    for c in range(3):                  # (a car above the view: its floor at the view's top)
         cy, sb = cars[c*14]*256 + cars[c*14+1], cars[c*14+9]
         art = CARS[cars[c*14+13]]
+        top = max(cy - vt, 2 - CAR_H)
         for r in range(CAR_H):
-            if 0 <= cy - vt + r < VIEW: exp[cy-vt+r][sb:sb+4] = art[r]
+            if 0 <= top + r < VIEW: exp[top+r][sb:sb+4] = art[r]
     figs = [(us, US)] + [(spies[i*16:i*16+16], ART) for i in range(len(spies) // 16)]
     for s, art in figs:                 # (us, then the enemies over us)
         if not s[3] or not s[15]: continue
@@ -195,6 +197,19 @@ def t_view():
     check('view', roof > 1000 and rev <= 2 and not out,
           f'a roof ride ({roof} updates on it): the view turned {rev} times, us off it {out} updates')
 
+def t_return():
+    """the empty center car gone up out of view while we wait on floor 4:
+    it comes back down to us"""
+    n, script = 2000, {0: 0x02, 140: 0x01, 168: 0x00, 172: 0x04, 192: 0x00}
+    cmds = ['type:2', f'until:{at("lp_end")}']
+    for k in range(n):
+        cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("cars")},2']
+    ys = [m[0]*256 + m[1] for m in mems(run(cmds))]
+    floor4 = ys[200]                    # (it's there as we step out)
+    gone = next((k for k in range(200, n) if ys[k] < floor4 - 56), None)
+    back = gone is not None and any(y >= floor4 for y in ys[gone:])
+    check('return', back, f'the empty car went up (update {gone}) and came back down to floor 4: {back}')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -236,6 +251,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_view, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_return, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

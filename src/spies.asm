@@ -2743,6 +2743,36 @@ pok_no:         ldx     #plr
                 clc
                 rts
 
+; p_nudge: our car (its copy, just moved) coming through our lines
+; (from our jump's top to our feet), not yet at our floor: we're pushed
+; back off its shaft's edge, to our stretch's end (taken off whole)
+p_nudge:        ldd     plr+S_ROW       ; (its top above our feet?)
+                addd    #SPY_H
+                subd    cy
+                bls     pn_r
+                ldd     cy              ; (its bottom below our jump's top?)
+                addd    #CAR_H+JUMP_H
+                subd    plr+S_ROW
+                bls     pn_r
+                ldaa    p_fl            ; (at our floor: its doorway, as is)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #CAR_Y0
+                subd    cy
+                beq     pn_r
+                ldaa    plr+S_X         ; (our side's end)
+                cmpa    p_px
+                bcc     pn_rt
+                ldaa    p_px
+                suba    #10
+                bra     pn_x
+pn_rt:          ldaa    p_px
+                adda    #18
+pn_x:           staa    plr+S_X
+                ldaa    #1
+                staa    p_snap
+pn_r:           rts
+
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
 ; up to the shaft's top (we don't get off): our head would go a step
 ; past it: scrunched (the car stops there, we crouch a moment: then
@@ -3436,8 +3466,19 @@ cm_f1:          std     cy
                 ldaa    c_pt
                 staa    cpause
                 tst     cm_h            ; (the center car out of view: two
-                beq     cm_f1a          ; ... floors on, it turns back to us)
-                inc     c0_off
+                beq     cm_f1a          ; ... floors on away from it, it
+                tst     cdir            ; ... turns back to us; on its way
+                beq     cm_aw1          ; ... back, counted afresh)
+                ldd     cy              ; (going up: away if above the view)
+                subd    vt
+                bmi     cm_away
+                bra     cm_f1a
+cm_aw1:         ldd     cy              ; (going down: away if below it)
+                subd    vt
+                bmi     cm_f1a
+                subd    #VIEW
+                bcs     cm_f1a
+cm_away:        inc     c0_off
                 ldaa    c0_off
                 cmpa    #2
                 bcs     cm_f1b
@@ -3534,8 +3575,17 @@ cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
                 ldaa    p_mode          ; (us on its roof: on its way)
                 cmpa    #2
                 beq     cmv_f1a
-                jsr     p_inshaft
+                jsr     p_inshaft       ; (us at its shaft's edge, on a
+                bcc     cmv_f1a         ; ... floor: it stays while we're
+                tst     plr+S_JT        ; ... in the air over it, it's at
+                bne     cmv_f2          ; ... our floor (its doorway), or
+                jsr     p_carhere       ; ... its roof's level with us)
                 bcs     cmv_f2
+                jsr     p_level
+                bcs     cmv_f2
+                jsr     car_move        ; (else on its way: coming through
+                jsr     p_nudge         ; ... us, we're pushed back off it)
+                bra     cmv_f2
 cmv_f1a:        jsr     car_move
 cmv_f2:         jsr     car_save
                 ldx     c_rec
@@ -3735,9 +3785,14 @@ vm_r:           rts
 ; nothing, unless the scroll drew lines (they cross the shaft): drawn.
 ; A move of a whole car or more: every old line that isn't a new one
 ; given the shaft back
-car_draw:       ldd     cy
-                subd    vt
+car_draw:       ldd     cy              ; (above the view: its floor's lines
+                subd    vt              ; ... kept at the view's top, the
+                std     c_nt            ; ... shaft closed there, not open
+                subd    #2-CAR_H        ; ... to nothing)
+                bge     cd_f0a
+                ldd     #2-CAR_H
                 std     c_nt
+cd_f0a:         ldd     c_nt
                 tst     c_ok
                 bne     cd_f00
                 jmp     cd_draw
