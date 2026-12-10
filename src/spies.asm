@@ -196,6 +196,12 @@ p_snap          rmb     1               ; our x snapped (a fall's start): our
 p_lfl           rmb     1               ; on a car's roof: the floor it's level
                                         ; ... with
 ce_t            rmb     2               ; c_ends: scratch
+ps_sl           rmb     1               ; ps_knob: the slot, its knob line,
+ps_ks           rmb     2               ; ... door line, the floor's knob
+ps_ds           rmb     2               ; ... and door lines
+ps_kl           rmb     2
+ps_dl           rmb     2
+sk_l            rmb     2               ; spy_draw: the knob line's line
 vf_y            rmb     2               ; view_follow: what's followed: top,
 vf_b            rmb     2               ; ... bottom
 sp_us           rmb     1               ; spy_draw: us (the lines we leave:
@@ -250,8 +256,9 @@ BSS_USED        equ     *               ; (checked below: under BSS_END)
                 org     LOW             ; the big tables: the low segment's
 spies           rmb     NSPY*SREC       ; ... RAM (nothing loaded there)
 shots           rmb     NPOOL*HREC      ; their shots
-hb_slots        rmb     10*32           ; the secret doors' floors' door lines
-                                        ; ... (NSLOT of them, checked below)
+hb_slots        rmb     20*32           ; the secret doors' floors' door lines
+                                        ; ... (NSLOT of them, checked below),
+                                        ; ... then their knob lines
 plr             rmb     SREC            ; us: a record as an enemy's (drawn
                                         ; ... by spy_draw, with our art)
 spd             rmb     1               ; lines an update
@@ -521,8 +528,11 @@ kl_r:           rts
 place_secrets:  jsr     mix_seed
                 ldx     #hb_floor
 ps_b0:          stx     ps_f
-                ldaa    2,x             ; (the door line)
+                ldaa    2,x             ; (the door line, its knobs' row)
                 jsr     ps_rows
+                ldx     ps_f
+                ldaa    7,x
+                jsr     ps_krow
                 ldx     ps_f
                 ldab    #8
                 abx
@@ -647,12 +657,17 @@ pp_b1:          ldaa    0,x
                 inx
                 decb
                 bne     pp_b1
-                pula                    ; (the floor's door rows: the slot)
-                psha
-                adda    #HB_SLOT0
+                pula                    ; (the floor's door rows: the slot,
+                psha                    ; ... its knobs' row the slot's knob
+                adda    #HB_SLOT0       ; ... line)
                 jsr     ps_rows
                 pula
-pp_f1:          ldab    #32             ; (the slot's place)
+                psha
+                adda    #HB_SLOT0+NSLOT
+                jsr     ps_krow
+                pula
+pp_f1:          staa    ps_sl
+                ldab    #32             ; (the slot's place)
                 mul
                 addd    #hb_slots
                 std     ps_d
@@ -703,6 +718,7 @@ pp_b3:          inx
                 pulx
                 decb
                 bne     pp_b3
+                jsr     ps_knob         ; (its knob line: as recolored)
                 ldx     #g_used         ; every group's distance: no more
                 clrb                    ; ... than its distance from this
 pp_b4:          stab    ps_k
@@ -731,6 +747,73 @@ pp_f5:          inx
                 cmpb    #24
                 bcs     pp_b4
                 rts
+; ps_krow: A = a pattern: floor ps_f's knobs' row set to it
+ps_krow:        psha
+                ldx     ps_f
+                ldd     0,x
+                addd    #hb_rows+KNOB_ROW
+                std     ps_d
+                ldx     ps_d
+                pula
+                staa    0,x
+                rts
+
+; ps_knob: slot ps_sl's knob line made: its door line (as recolored),
+; the knobs (white) where floor ps_f's knob line differs from its door
+; line
+ps_knob:        ldab    ps_sl
+                ldaa    #32
+                mul
+                addd    #hb_slots
+                std     ps_ds
+                addd    #NSLOT*32
+                std     ps_ks
+                ldx     ps_f
+                ldab    7,x
+                aslb
+                ldx     #hb_pp
+                abx
+                ldd     0,x
+                std     ps_kl
+                ldx     ps_f
+                ldab    2,x
+                aslb
+                ldx     #hb_pp
+                abx
+                ldd     0,x
+                std     ps_dl
+                ldab    #32
+                stab    ps_cnt
+pk_b1:          ldx     ps_kl           ; (the pixels that differ: white)
+                ldaa    0,x
+                inx
+                stx     ps_kl
+                ldx     ps_dl
+                eora    0,x
+                inx
+                stx     ps_dl
+                tab                     ; (each pixel that differs: 11)
+                andb    #$55
+                aslb
+                stab    ps_d
+                tab
+                andb    #$AA
+                lsrb
+                orab    ps_d
+                stab    ps_d
+                oraa    ps_d
+                ldx     ps_ds
+                oraa    0,x
+                inx
+                stx     ps_ds
+                ldx     ps_ks
+                staa    0,x
+                inx
+                stx     ps_ks
+                dec     ps_cnt
+                bne     pk_b1
+                rts
+
 ; ps_rows: A = a pattern: the door rows of floor ps_f set to it
 ps_rows:        psha                    ; (LDD takes A)
                 ldx     ps_f
@@ -1554,6 +1637,16 @@ sg_cq:          staa    0,x
                 abx
                 dec     sp_cnt
                 bne     sg_cq
+                jsr     sk_line         ; (the knobs' line in it: its own)
+                ldd     sk_l
+                tsta
+                bne     sg_draw
+                cmpb    sp_l
+                bcs     sg_draw
+                cmpb    sp_hi
+                bcc     sg_draw
+                stab    sp_l
+                jsr     sf_bgbyte
                 bra     sg_draw
 sg_cb:          jsr     sf_bgbyte       ; (a scroll: each line's own row)
                 inc     sp_l
@@ -1659,8 +1752,9 @@ sg_b1:          pula                    ; (each byte: mask, art)
                 staa    sp_l
 sg_d2:          ldaa    sp_l            ; (a half row at the end: that line)
                 cmpa    sp_hi
-                bcc     sg_d3
+                bcc     sg_dk
                 jsr     sg_one
+sg_dk:          jsr     sg_knob         ; (the knobs' line: over its own)
 sg_d3:          ldx     sp_rec          ; (as drawn)
                 ldd     sp_nt
                 std     S_OT,x
@@ -1671,6 +1765,64 @@ sg_d3:          ldx     sp_rec          ; (as drawn)
                 ldaa    #1
                 staa    S_OK,x
                 rts
+
+; sk_line: sk_l = figure sp_rec's floor's knobs' line on the view
+; (signed; its row KNOB_DY below the figure's top, standing)
+sk_line:        ldx     sp_rec
+                ldd     S_ROW,x
+                addd    #KNOB_DY
+                subd    vt
+                std     sk_l
+                rts
+
+; sg_knob: the figure just drawn (lines max(nt, 0) .. sp_hi-1) over its
+; door line's bytes: the knobs' line among them drawn again over its own
+; (the knobs)
+sg_knob:        jsr     sk_line
+                ldd     sk_l
+                tsta
+                bne     skn_r
+                cmpb    sp_hi
+                bcc     skn_r
+                ldd     sp_nt           ; (at or past the first line drawn)
+                bpl     skn_f1
+                ldd     #0
+skn_f1:         tsta
+                bne     skn_r
+                cmpb    sk_l+1
+                bhi     skn_r
+                ldx     sp_rec          ; (its row's bytes at nb: the bg)
+                ldd     S_ROW,x
+                addd    #KNOB_DY+hb_rows
+                std     sp_s
+                ldx     sp_s
+                ldab    0,x
+                aslb
+                ldx     #hb_pp
+                abx
+                ldd     0,x
+                addb    sp_nb
+                adca    #0
+                std     sp_s
+                ldx     sp_s
+                ldaa    0,x
+                ldab    sp_nb
+                jsr     in_car
+                staa    sp_bg
+                ldaa    1,x
+                ldab    sp_nb
+                incb
+                jsr     in_car
+                staa    sp_bg+1
+                ldaa    2,x
+                ldab    sp_nb
+                addb    #2
+                jsr     in_car
+                staa    sp_bg+2
+                ldaa    sk_l+1
+                staa    sp_l
+                jmp     sg_one
+skn_r:          rts
 
 ; sg_one: line sp_l alone: its row's art over the door line's bytes
 sg_one:         ldab    sp_l

@@ -70,7 +70,7 @@ def check(name, ok, detail):
 def model(vt, cars, spies, shots, rows, slots, us):
     """the screen as it should be: the rows' patterns, the shafts'
     cables above their cars, the cars, the enemies as drawn, the shots"""
-    P = PATS + [slots[i*32:i*32+32] for i in range(10)]
+    P = PATS + [slots[i*32:i*32+32] for i in range(20)]
     exp = [bytearray(P[rows[vt+L]]) for L in range(VIEW)]
     for c in range(3):                  # (each shaft's cable: above its car)
         cy, sb, top = cars[c*14]*256 + cars[c*14+1], cars[c*14+9], HB_TOP + cars[c*14+10]*FLOOR_H
@@ -139,7 +139,7 @@ def t_screen():
         for k in range(n):
             cmds += stick(script, k) + [f'until:{at("lp_end")},1', 'mem:4200,5632', f'mem:{at("vt")},2', f'mem:{at("cars")},42',
                      f'mem:{at("spies")},384', f'mem:{at("shots")},{NPOOL*HREC}', f'mem:{at("hb_rows")},{HB_ROWS}',
-                     f'mem:{at("hb_slots")},320', f'mem:{at("plr")},16']
+                     f'mem:{at("hb_slots")},640', f'mem:{at("plr")},16']
         ms = mems(run(cmds))
         bad, first = 0, None
         for k in range(n):
@@ -196,9 +196,9 @@ def t_secrets():
     ok, detail = True, []
     for level in range(1, 7):
         keys = ['frames:10'] + ['type:L', 'frames:30'] * (level - 1)
-        ms = mems(run(keys + ['frames:10', f'mem:{rows_sym},{HB_ROWS}', f'mem:{slots_sym},320']))
+        ms = mems(run(keys + ['frames:10', f'mem:{rows_sym},{HB_ROWS}', f'mem:{slots_sym},640']))
         rows, slots = ms[0], ms[1]
-        P = PATS + [slots[i*32:i*32+32] for i in range(10)]
+        P = PATS + [slots[i*32:i*32+32] for i in range(20)]
         groups = []
         for f in range(12):
             p = P[rows[32 + f*56 + 20]]

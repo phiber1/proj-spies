@@ -29,6 +29,10 @@ SHAFT_L, SHAFT_R = 56, 72   # the elevator shaft: pixels SHAFT_L .. SHAFT_R-1
 SIDE_F = 8              # the floors from here down: a shaft each side too
 SIDES = [(8, 24), (104, 120)]
 DOOR_W, DOOR_STEP = 10, 13
+KNOB_ROW = 22           # the door rows' row with the knobs (one below the
+                        # ... middle): two pixels in from the border, on the
+                        # ... right of a door left of the center shaft, the
+                        # ... left of one right of it
 
 K, B, O, W = 0, 1, 2, 3
 
@@ -84,11 +88,13 @@ def line(f, kind, marked=()):
         for d in doors(f):
             for x in range(d, d + DOOR_W):
                 px[x] = W
-    if kind == "door":
+    if kind in ("door", "knob"):
         for i, d in enumerate(doors(f)):
             px[d] = px[d + DOOR_W - 1] = W
             for x in range(d + 1, d + DOOR_W - 1):
                 px[x] = O if i in marked else B
+            if kind == "knob":
+                px[d + DOOR_W - 3 if d < SHAFT_L else d + 2] = W
     return px
 
 
@@ -247,9 +253,11 @@ def main():
     for f in range(NFLOORS):
         use(line(f, "wall"), WALL)
         use(line(f, "frame"), FRAME)
-        floors.append((len(rows), len(pats) if pack(line(f, "door")) not in index
-                       else index[pack(line(f, "door"))]))
-        use(line(f, "door"), DOOR)
+        r0 = len(rows)
+        use(line(f, "door"), KNOB_ROW)
+        use(line(f, "knob"), 1)
+        use(line(f, "door"), DOOR - KNOB_ROW - 1)
+        floors.append((r0, index[pack(line(f, "door"))], index[pack(line(f, "knob"))]))
         use(line(f, "slab"), SLAB)
     use(line(0, "street"), STREET)
 
@@ -267,16 +275,19 @@ def main():
     print(f"NSLOT           equ     10  ; (floors with secret doors at most: their")
     print(f"                                ; ... door lines made at run time)")
     print(f"HB_SLOT0        equ     {len(pats)}  ; (the first's pattern number)")
+    print(f"KNOB_ROW        equ     {KNOB_ROW}  ; (the door rows' row with the knobs)")
+    print(f"KNOB_DY         equ     {WALL + FRAME + KNOB_ROW - SPY_ROW}  ; (it, rows below a figure's top)")
     print("hb_floor:                        ; each floor (8 bytes): its door rows'")
     print("                                 ; ... first, its doors' pattern, its doors,")
-    print("                                 ; ... their list, the right group's first")
-    for f, (r, p) in enumerate(floors):
+    print("                                 ; ... their list, the right group's first,")
+    print("                                 ; ... its knobs' pattern")
+    for f, (r, p, k) in enumerate(floors):
         ds = doors(f)
         split = sum(1 for d in ds if d < SHAFT_L)
         print(f"                fdb     {r}")
         print(f"                fcb     {p}, {len(ds)}")
         print(f"                fdb     hb_doors{f}")
-        print(f"                fcb     {split}, 0")
+        print(f"                fcb     {split}, {k}")
     for f in range(NFLOORS):
         print(f"hb_doors{f}:                     ; a door's first byte, its fill's masks")
         for d in doors(f):
@@ -322,7 +333,7 @@ def main():
     print("hb_pp:                           ; each pattern's place (then the slots')")
     for i in range(len(pats)):
         print(f"                fdb     hb_pats+{i * 32}")
-    for i in range(10):
+    for i in range(20):                 # (the slots, then their knob lines)
         print(f"                fdb     hb_slots+{i * 32}")
     print("hb_bnd:                          ; rows where the pattern changes")
     bnd = [r for r in range(1, len(rows)) if rows[r] != rows[r - 1]]
