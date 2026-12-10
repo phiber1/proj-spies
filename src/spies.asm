@@ -2850,7 +2850,8 @@ pld_f2:         clr     p_fcar          ; (our car below us: we fall to its
                 rts
 
 ; p_falling: down the shaft, faster each update (8 lines at most), to
-; our car's roof, the shaft's bottom, or past the view's: fallen.  A
+; our car's roof, or past the view's (the shafts go on down under the
+; street): fallen.  A
 ; moment, then the next of us: at the top again
 p_falling:      ldaa    p_fall
                 cmpa    #2
@@ -2875,13 +2876,9 @@ pfl_f1:         ldab    p_fv
                 subd    #SPY_H
                 std     plr+S_ROW
                 bra     pfl_hit
-pfl_f2:         ldd     #HB_STREET-SPY_H ; (the bottom?)
-                subd    plr+S_ROW
-                bpl     pfl_f3
-                ldd     #HB_STREET-SPY_H
-                std     plr+S_ROW
-                bra     pfl_hit
-pfl_f3:         ldd     plr+S_ROW       ; (past the view?)
+pfl_f2:                                 ; (no bottom: the shafts go on
+pfl_f3:         ldd     plr+S_ROW       ; ... down, to a basement unseen;
+                                        ; ... past the view?)
                 subd    vt
                 subd    #VIEW
                 bpl     pfl_hit

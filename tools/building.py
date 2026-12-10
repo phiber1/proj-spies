@@ -74,8 +74,12 @@ def line(f, kind, marked=()):
         return px
     for x in range(m, 128 - m):
         px[x] = W if kind in ("slab", "roof", "street") else K
-    if kind == "street":
-        return [W] * 128
+    if kind == "street":                        # (the shafts open on down:
+        px = [W] * 128                          # ... a basement, unseen)
+        for sl, sr in shafts(NFLOORS - 1):
+            for x in range(sl + 1, sr - 1):
+                px[x] = K
+        return px
     if kind not in ("roof",):
         px[m] = px[128 - m - 1] = W                 # the building's sides
         for sl, sr in shafts(f):
@@ -266,7 +270,6 @@ def main():
     print(f"HB_NPAT         equ     {len(pats)}")
     print(f"HB_FLOOR_H      equ     {FLOOR_H}")
     print(f"HB_TOP          equ     {SKY + ROOF}  ; (the top floor's first row)")
-    print(f"HB_STREET       equ     {SKY + ROOF + NFLOORS * FLOOR_H}  ; (the street's first row: the shafts' bottom)")
     print("hb_pats:")
     for p in pats:
         print("                fcb     " + ",".join(f"${v:02X}" for v in p))
