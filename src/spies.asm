@@ -183,6 +183,18 @@ p_car           rmb     2               ; our car (in it, or the one by us:
 p_sb            rmb     1               ; ... its record), its shaft's byte,
 p_px            rmb     1               ; ... pixel, our x riding it
 p_rx            rmb     1
+cab_tab         rmb     3*4             ; the cables on the view: each car's
+cab_n           rmb     1               ; ... lines (lo, past hi), its place
+dr_lo           rmb     1               ; draw_run: its first line
+cab_t           rmb     2               ; cab_make, cab_run: scratch
+cab_h           rmb     2
+cab_w           rmb     1
+cab_e           rmb     2
+cab_x           rmb     2
+cab_a           rmb     1
+cab_b           rmb     1
+cab_c           rmb     1
+cab_y           rmb     1
 p_force         rmb     1               ; us to be drawn again (an enemy drew
                                         ; ... next to us)
 pm_held         rmb     1               ; player_move: SPACE held, pressed
@@ -1131,6 +1143,8 @@ fr_no:          rts
 ; its pixels and its rows by its pose and jump), its 4 pixels and 2
 ; rows.  Nothing else stops a shot (cars, the others: through them; the
 ; far wall).  After the cars move (ours may come onto one)
+CABLE           equ     $03             ; (a shaft's cable: its 8th pixel,
+                                        ; ... the last of its second byte)
 RIDER_X         equ     SHAFT_PX+4      ; (our pixels in the car, our rows)
 RIDER_R0        equ     CAR_H-2-32
 shots_hit:      ldx     #shots
@@ -2939,7 +2953,8 @@ cc_f3:          stab    c_hi
 cc_none:        sec
                 rts
 
-; c_bg: the shaft given back on line c_l (its pattern's bytes there)
+; c_bg: the shaft given back on line c_l (its pattern's bytes there; the
+; patterns' shafts are empty: the cable's put in above the car)
 c_bg:           ldab    c_l
                 clra
                 addd    vt
@@ -2956,7 +2971,17 @@ c_bg:           ldab    c_l
                 std     c_src
                 bsr     c_dest
                 ldx     c_src
-                                        ; (on into c_copy4)
+                bsr     c_copy4
+                ldab    c_l             ; (above the car now: its cable;
+                clra                    ; ... below it, the shaft empty)
+                subd    c_nt
+                bpl     cb_r
+                ldx     c_dst
+                ldaa    1,x
+                oraa    #CABLE
+                staa    1,x
+cb_r:           rts
+
 ; c_copy4: X = 4 bytes: to c_dst
 c_copy4:        ldd     0,x
                 std     c_t
@@ -2992,6 +3017,8 @@ rw_f00:         ldd     vt
                 bne     rw_f0
                 rts
 rw_f0:          jsr     pc_make         ; (the cars as drawn: kept whole)
+                ldab    #6              ; (the cables down to them: as
+                jsr     cab_make        ; ... drawn)
                 ldd     vt
                 subd    vt_old
                 std     rw_d            ; (signed: + down)
@@ -3068,7 +3095,9 @@ rw_done:        ldd     vt
                 std     vt_old
                 rts
 rw_all:         clr     first
-                clr     pc_n            ; (every line: the cars drawn after)
+                clr     pc_n            ; (every line: the cars drawn after,
+                clrb                    ; ... where they are now: the cables
+                jsr     cab_make        ; ... down to there)
                 ldaa    #1
                 staa    scr
                 ldaa    #VIEW
@@ -3098,6 +3127,7 @@ bf_r:           stx     bp
 ; on the run: found once a run
 draw_run:       staa    dr_n
                 stab    li
+                stab    dr_lo
                 adda    li
                 staa    dr_hi           ; (the run: li .. dr_hi-1)
                 clr     pr_mask         ; (the cars on it: those on all its
@@ -3164,7 +3194,7 @@ dr_nx:          ldd     cl_d
                 inc     li
                 dec     dr_n
                 bne     dr_b1
-                rts
+                jmp     cab_run
 dr_m:           stx     pr_x            ; (cars on the run: those on this
                 ldx     #pc_tab         ; ... line, as a set)
                 ldab    pc_n
@@ -3191,6 +3221,123 @@ dm_nx:          inx
                 ldx     pr_x
 dm_call:        jsr     cp_line         ; (patched: the variant)
                 bra     dr_nx
+
+; cab_make: cab_tab, cab_n: each car's cable on the view: from its
+; shaft's top (its top floor's first row) down to its top: as drawn
+; (B = 6: c_ot) or where it is now (B = 0: cy - vt); each lo, past hi,
+; its byte's place on the view's line 0
+cab_make:       stab    cab_w
+                clr     cab_n
+                ldx     #cab_tab
+                stx     cab_e
+                ldx     #cars
+cmk_b1:         stx     cab_x
+                ldaa    10,x            ; (its shaft's top: lo)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #HB_TOP
+                subd    vt
+                bpl     cmk_f1
+                ldd     #0
+cmk_f1:         std     cab_t
+                ldx     cab_x           ; (its top: hi)
+                tst     cab_w
+                bne     cmk_ot
+                ldd     0,x
+                subd    vt
+                bra     cmk_f2
+cmk_ot:         ldd     6,x
+cmk_f2:         bmi     cmk_nx          ; (above the view: none)
+                beq     cmk_nx
+                std     cab_h
+                subd    #VIEW           ; (no lower than the view's end)
+                bcs     cmk_f3
+                ldd     #VIEW
+                std     cab_h
+cmk_f3:         ldd     cab_t           ; (lo past hi: none)
+                subd    cab_h
+                bcc     cmk_nx
+                ldab    9,x             ; (the cable's byte: the shaft's
+                incb                    ; ... second)
+                clra
+                addd    #SCREEN+BAR*ROW_BYTES
+                ldx     cab_e
+                std     2,x
+                ldaa    cab_t+1
+                ldab    cab_h+1
+                std     0,x
+                ldab    #4
+                abx
+                stx     cab_e
+                inc     cab_n
+cmk_nx:         ldx     cab_x
+                ldab    #CREC
+                abx
+                cpx     #cars+NCAR*CREC
+                bne     cmk_b1
+                rts
+
+; cab_run: the cables on draw_run's lines (dr_lo .. dr_hi-1): their
+; pixels put in (four lines a step)
+cab_run:        ldab    cab_n
+                beq     crn_r
+                stab    cab_c
+                ldx     #cab_tab
+crn_b1:         ldaa    0,x             ; (lo past the run, hi before it:
+                cmpa    dr_hi           ; ... none)
+                bcc     crn_nx
+                ldab    1,x
+                cmpb    dr_lo
+                bls     crn_nx
+                cmpa    dr_lo           ; (lo .. hi on the run)
+                bcc     crn_f1
+                ldaa    dr_lo
+crn_f1:         cmpb    dr_hi
+                bls     crn_f2
+                ldab    dr_hi
+crn_f2:         stx     cab_x
+                staa    cab_a
+                subb    cab_a
+                stab    cab_y           ; (the lines)
+                ldab    #ROW_BYTES      ; (lo's place)
+                mul
+                addd    2,x
+                std     cab_t
+                ldab    cab_y
+                ldx     cab_t
+crn_b2:         ldaa    0,x
+                oraa    #CABLE
+                staa    0,x
+                decb
+                beq     crn_e
+                ldaa    ROW_BYTES,x
+                oraa    #CABLE
+                staa    ROW_BYTES,x
+                decb
+                beq     crn_e
+                ldaa    2*ROW_BYTES,x
+                oraa    #CABLE
+                staa    2*ROW_BYTES,x
+                decb
+                beq     crn_e
+                ldaa    3*ROW_BYTES,x
+                oraa    #CABLE
+                staa    3*ROW_BYTES,x
+                decb
+                beq     crn_e
+                pshb
+                ldab    #4*ROW_BYTES
+                abx
+                pulb
+                bra     crn_b2
+crn_e:          ldx     cab_x
+crn_nx:         inx
+                inx
+                inx
+                inx
+                dec     cab_c
+                bne     crn_b1
+crn_r:          rts
 
 ; pc_make: pc_tab, pc_n: the cars as drawn (c_ot), each its lines on the
 ; view (lo, past hi), shaft byte, art base (the art less 4 * its top:

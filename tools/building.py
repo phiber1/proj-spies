@@ -76,8 +76,9 @@ def line(f, kind, marked=()):
         for sl, sr in shafts(f):
             for x in range(sl, sr):                 # a shaft: open,
                 px[x] = K
-            px[sl] = px[sr - 1] = W                 # ... its walls,
-            px[sl + 7] = W                          # ... its cable
+            px[sl] = px[sr - 1] = W                 # ... its walls (its
+                                                    # ... cable: drawn by the
+                                                    # ... game, above its car)
     if kind == "frame":
         for d in doors(f):
             for x in range(d, d + DOOR_W):

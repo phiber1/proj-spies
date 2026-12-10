@@ -33,6 +33,7 @@ def block(name):
 PATS, ART, US = block('hb_pats'), block('spy_art'), block('us_art')
 CARS = [block('car_empty'), block('car_art'), block('car_shr'), block('car_shl'), block('car_artl')]   # (car_tab)
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
+HB_TOP, FLOOR_H = const('HB_TOP'), const('HB_FLOOR_H')
 VIEW = 176
 NPOOL, HREC = 18, 16
 SHOTM = [(0xFF, 0), (0x3F, 0xC0), (0x0F, 0xF0), (0x03, 0xFC)]
@@ -63,10 +64,14 @@ def check(name, ok, detail):
     results.append(ok); print(f'{"ok  " if ok else "FAIL"} {name}: {detail}'); sys.stdout.flush()
 
 def model(vt, cars, spies, shots, rows, slots, us):
-    """the screen as it should be: the rows' patterns, the cars, the
-    enemies as drawn, the shots"""
+    """the screen as it should be: the rows' patterns, the shafts'
+    cables above their cars, the cars, the enemies as drawn, the shots"""
     P = PATS + [slots[i*32:i*32+32] for i in range(10)]
     exp = [bytearray(P[rows[vt+L]]) for L in range(VIEW)]
+    for c in range(3):                  # (each shaft's cable: above its car)
+        cy, sb, top = cars[c*14]*256 + cars[c*14+1], cars[c*14+9], HB_TOP + cars[c*14+10]*FLOOR_H
+        for r in range(max(top, vt), min(cy, vt + VIEW)):
+            exp[r-vt][sb+1] |= 0x03
     for c in range(3):
         cy, sb = cars[c*14]*256 + cars[c*14+1], cars[c*14+9]
         art = CARS[cars[c*14+13]]
