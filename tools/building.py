@@ -247,6 +247,7 @@ def main():
     print(f"HB_NPAT         equ     {len(pats)}")
     print(f"HB_FLOOR_H      equ     {FLOOR_H}")
     print(f"HB_TOP          equ     {SKY + ROOF}  ; (the top floor's first row)")
+    print(f"HB_STREET       equ     {SKY + ROOF + NFLOORS * FLOOR_H}  ; (the street's first row: the shafts' bottom)")
     print("hb_pats:")
     for p in pats:
         print("                fcb     " + ",".join(f"${v:02X}" for v in p))
