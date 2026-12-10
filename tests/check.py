@@ -12,6 +12,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   cars     no elevator car cut by the scroll's lines: each car whole, as
            drawn, just before the cars are drawn again (the beam would
            see a cut one)
+  view     a ride on a car's roof down the building: the view follows,
+           no shaking, us always on it
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -166,6 +168,29 @@ def t_cars():
                 cut += 1
     check('cars', cut == 0, f'{n} updates: {cut} times a car was cut just before its redraw')
 
+def t_view():
+    """riding a car's roof down the building: the view follows, never
+    shaking (back and forth while the car stops at a floor), us always
+    on it"""
+    n, script = 1300, {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00}
+    cmds = ['type:2', f'until:{at("lp_end")}']
+    for k in range(n):
+        cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("vt")},2', f'mem:{at("plr")},2',
+                                    f'mem:{at("p_mode")},1']
+    ms = mems(run(cmds))
+    vts = [ms[3*k][0]*256 + ms[3*k][1] for k in range(n)]
+    rev, d0, out, roof = 0, 0, 0, 0
+    for k in range(1, n):
+        d = (vts[k] > vts[k-1]) - (vts[k] < vts[k-1])
+        if d and d0 and d != d0: rev += 1
+        if d: d0 = d
+        if ms[3*k+2][0] == 2:
+            roof += 1
+            row = ms[3*k+1][0]*256 + ms[3*k+1][1]
+            out += row < vts[k] or row + SPY_H > vts[k] + VIEW
+    check('view', roof > 1000 and rev <= 2 and not out,
+          f'a roof ride ({roof} updates on it): the view turned {rev} times, us off it {out} updates')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -207,6 +232,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

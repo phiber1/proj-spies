@@ -3361,7 +3361,9 @@ car_init:       fdb     CAR_Y0
 ; back before the scroll's done: the scroll turns back with it)
 view_follow:    ldaa    p_mode          ; (on a floor: we're on the view)
                 cmpa    #1
-                beq     vf_r
+                bne     vf_go
+                rts
+vf_go:
                 ldx     p_car           ; (followed: the car, from its top
                 ldd     0,x             ; ... to its bottom; us on its roof,
                 std     vf_y            ; ... from our jump's top)
@@ -3399,17 +3401,38 @@ vf_dn:          ldd     vf_b            ; (its bottom past the view's end?
                 addd    #STEP_VIEW
                 std     c_t             ; (no CMPD on the 6803)
                 subd    #MAX_TOP
-                ldd     c_t
-                bls     vf_set
+                bls     vf_d1
                 ldd     #MAX_TOP
-                bra     vf_set
+                std     c_t
+vf_d1:          ldaa    p_mode          ; (on a roof: not past our top; us
+                cmpa    #2              ; ... and the car taller than a
+                bne     vf_s1           ; ... car alone, a car stopped at a
+                ldd     vf_y            ; ... floor needn't fit the views
+                subd    c_t             ; ... three floors apart: else up
+                bcc     vf_s1           ; ... and down, over and over)
+                ldd     vf_y
+                std     c_t
+                bra     vf_s1
 vf_up:          ldd     vf_y            ; (its top above the view's?)
                 subd    vt_to
                 bcc     vf_r
 vf_go_up:       ldd     vt_to
                 subd    #STEP_VIEW
-                bcc     vf_set
+                bcc     vf_u1
                 ldd     #0
+vf_u1:          std     c_t
+                ldaa    p_mode          ; (on a roof: not past the car's
+                cmpa    #2              ; ... bottom)
+                bne     vf_s1
+                ldd     vf_b
+                subd    #VIEW
+                bcs     vf_s1
+                subd    c_t
+                bls     vf_s1
+                ldd     vf_b
+                subd    #VIEW
+                std     c_t
+vf_s1:          ldd     c_t
 vf_set:         std     vt_to
 vf_r:           rts
 
