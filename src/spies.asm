@@ -191,6 +191,10 @@ p_fv            rmb     1               ; ... the fall's speed (lines), its
 p_fcar          rmb     1               ; ... car below us, the wait fallen,
 p_dtime         rmb     1
 p_ox            rmb     1               ; a jump's step: the x before
+sp_us           rmb     1               ; spy_draw: us (the lines we leave:
+sp_rm           rmb     1               ; ... our car's shaft as it is on
+sp_rd           rmb     2               ; ... each: its art, its cable or
+sp_ra           rmb     2               ; ... empty), its row's mode, art
 cab_t           rmb     2               ; cab_make, cab_run: scratch
 cab_h           rmb     2
 cab_w           rmb     1
@@ -1759,9 +1763,9 @@ sgc_no:         sec
                 rts
 
 ; sf_bgline: line sp_l, 3 bytes from sp_u0: its row's background
-sf_bgline:      jsr     sf_src
-                tst     sp_incar        ; (us, by a shaft: in_car)
+sf_bgline:      tst     sp_us           ; (us: our car's shaft as it is)
                 bne     sfl_us
+                jsr     sf_src
                 ldd     0,x
                 std     sp_t
                 ldaa    2,x
@@ -1770,27 +1774,87 @@ sfl_st:         ldx     sp_d
                 ldd     sp_t
                 std     0,x
                 rts
-sfl_us:         ldaa    0,x
+sfl_us:         jsr     row_mode
+                jsr     sf_src
+                ldaa    0,x
                 ldab    sp_u0
-                jsr     in_car
+                jsr     bg_us
                 staa    sp_t
                 ldaa    1,x
                 ldab    sp_u0
                 incb
-                jsr     in_car
+                jsr     bg_us
                 staa    sp_t+1
                 ldaa    2,x
                 ldab    sp_u0
                 addb    #2
-                jsr     in_car
+                jsr     bg_us
                 bra     sfl_st
 ; sf_bgbyte: line sp_l, byte sp_u0: its row's background
-sf_bgbyte:      jsr     sf_src
+sf_bgbyte:      tst     sp_us
+                beq     sfb_f1
+                jsr     row_mode
+sfb_f1:         jsr     sf_src
                 ldaa    0,x
+                tst     sp_us
+                beq     sfb_f2
                 ldab    sp_u0
-                jsr     in_car
-                ldx     sp_d
+                jsr     bg_us
+sfb_f2:         ldx     sp_d
                 staa    0,x
+                rts
+
+; row_mode: line sp_l's row against our car: its car's (sp_rm 3, sp_ra
+; that row's art), above it (2: the cable), below (0: the shaft empty)
+row_mode:       ldab    sp_l
+                clra
+                addd    vt
+                ldx     p_car
+                subd    0,x
+                bmi     rm_up
+                std     sp_rd
+                subd    #CAR_H
+                bcc     rm_dn
+                ldab    13,x
+                aslb
+                ldx     #car_tab
+                abx
+                ldd     sp_rd
+                asld
+                asld
+                addd    0,x
+                std     sp_ra
+                ldaa    #3
+                staa    sp_rm
+                rts
+rm_up:          ldaa    #2
+                staa    sp_rm
+                rts
+rm_dn:          clr     sp_rm
+                rts
+
+; bg_us: A = a pattern byte at byte B of line sp_l: in our car's shaft,
+; as it is there (row_mode) (X kept)
+bg_us:          subb    p_sb
+                bcs     bgu_r
+                cmpb    #4
+                bcc     bgu_r
+                tst     sp_rm
+                beq     bgu_r
+                psha
+                ldaa    sp_rm
+                cmpa    #2
+                pula
+                bne     bgu_art
+                cmpb    #1
+                bne     bgu_r
+                oraa    #CABLE
+bgu_r:          rts
+bgu_art:        pshx
+                ldx     sp_ra
+                abx
+                ldaa    0,x
+                pulx
                 rts
 ; sf_src: line sp_l, byte sp_u0: X = its row's pattern there, sp_d the
 ; screen's place
@@ -2086,10 +2150,15 @@ pmf_nf:         jsr     p_near          ; (our car: by us)
                 tst     p_jx
                 beq     pmf_j2l
                 jsr     p_jstep
+                tst     p_fall          ; (the cable touched: falling)
+                bne     pmf_fe
                 ldaa    plr+S_JT
                 lsra
                 bcc     pmf_j2l
                 jsr     p_jstep
+                tst     p_fall
+                beq     pmf_j2l
+pmf_fe:         jmp     pm_end
 pmf_j2l:        tst     plr+S_JT        ; (down: on the floor, or a fall)
                 bne     pmf_j3
                 jsr     p_land
@@ -2285,8 +2354,10 @@ pst_f1:         staa    plr+S_POSE
                 rts
 
 ; p_jstep: a jump's pixel across (p_jx): on our stretch; into our car's
-; shaft only if the car's clear of our lines (above our jump, or below
-; our feet), else its edge a wall; a side shaft's far wall the end
+; shaft only if the car's clear of our lines, else its edge a wall: the
+; car above our jump, across the empty shaft; the car below our feet,
+; its cable in the way: touched, a fall from there.  A side shaft's far
+; wall the end
 p_jstep:        ldaa    plr+S_X
                 staa    p_ox
                 adda    p_jx
@@ -2300,7 +2371,17 @@ p_jstep:        ldaa    plr+S_X
                 jsr     p_clamp
                 staa    plr+S_X
                 rts
-pj_sh:          jsr     p_clear
+pj_sh:          ldx     p_car           ; (the car below us: its cable up
+                ldd     0,x             ; ... through our floor: touched, we
+                subd    #SPY_H          ; ... fall from it)
+                subd    plr+S_ROW
+                bmi     pj_nb
+                ldaa    plr+S_X         ; (touching: the cable, px+7, in
+                suba    p_px            ; ... our pixels x .. x+7)
+                cmpa    #8
+                bcc     pj_f1
+                jmp     p_cabfall
+pj_nb:          jsr     p_clear         ; (the car above our jump: across)
                 bcs     pj_f1
                 ldaa    p_ox            ; (the car in the way: the edge)
                 staa    plr+S_X
@@ -2322,6 +2403,19 @@ pj_f2:          cpx     #cars+2*CREC
                 bcc     pj_r
                 staa    plr+S_X
 pj_r:           rts
+
+; p_cabfall: the cable touched mid-jump: a fall from where we are
+p_cabfall:      ldab    plr+S_JT        ; (our row: the jump's height off)
+                ldx     #jumptab
+                abx
+                ldab    0,x
+                clra
+                std     cab_t
+                ldd     plr+S_ROW
+                subd    cab_t
+                std     plr+S_ROW
+                clr     plr+S_JT
+                jmp     pld_fall
 
 ; p_clear: carry set if our car's clear of our lines: its top below our
 ; feet, or its bottom above our jump's top
@@ -2609,8 +2703,12 @@ pd_fb:          ldx     p_car
                 bmi     pd_f0
                 ldaa    #2
                 staa    sp_incar
-pd_f0:
-                ldx     #plr
+pd_f0:          ldaa    #1              ; (us: the lines we leave, as the
+                staa    sp_us           ; ... shaft is)
+                bsr     pd_us
+                clr     sp_us
+                rts
+pd_us:          ldx     #plr
                 stx     sp_rec
                 tst     p_mode
                 bne     pd_go

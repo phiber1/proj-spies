@@ -6,8 +6,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
            built from memory (the building's rows and patterns, the
            elevator cars, the enemies as drawn, their shots over them all):
            with two sets of enemies, the view scrolling (and turning back
-           with the car), a side elevator ridden, a jump across a shaft and a
-           fall down it
+           with the car), a side elevator ridden, a jump across an empty shaft,
+           falls down it (short, and the cable in the way)
   cars     no elevator car cut by the scroll's lines: each car whole, as
            drawn, just before the cars are drawn again (the beam would
            see a cut one)
@@ -110,10 +110,12 @@ TURN = {0: 0x02, 60: 0x01, 100: 0x02, 330: 0x01, 420: 0x02, 470: 0x01}   # turni
 SIDE = {0: 0x02, 224: 0x00, 235: 0x04, 560: 0x02, 590: 0x00, 640: 0x04, 650: 0x00, 660: 0x08, 700: 0x00}
 # (down to floor 8, out left, to the left shaft: in when its car comes; down in it, A (the wall:
 # stays), out right)
-JUMPS = {0: 0x04, 20: 0x00, 160: 0x08, 164: 0x00, 170: 0x09, 172: 0x00, 205: 0x08, 214: 0x00,
-         216: 0x05, 218: 0x00, 330: 0x02, 420: 0x00}
-# (out at the top, left; the car gone below: across the shaft, a jump; back, short: a fall
-# to its roof; the next of us, riding down)
+JUMPS = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08,
+         268: 0x00, 270: 0x05, 272: 0x00, 360: 0x04, 380: 0x00, 480: 0x08, 484: 0x00, 490: 0x09,
+         492: 0x00, 620: 0x02, 700: 0x00}
+# (out on floor 2, the car gone up: across the empty shaft; back, short: a fall past the
+# view; the next of us out at the top, the car gone below: its cable touched, a fall to its
+# roof; the next, riding down)
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
