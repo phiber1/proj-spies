@@ -5,7 +5,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   screen   the screen after every update, byte for byte, against a model
            built from memory (the building's rows and patterns, the
            elevator cars, the enemies as drawn, their shots over them all):
-           with two sets of enemies, the view scrolling
+           with two sets of enemies, the view scrolling (and turning back
+           with the car)
   cars     no elevator car cut by the scroll's lines: each car whole, as
            drawn, just before the cars are drawn again (the beam would
            see a cut one)
@@ -99,10 +100,12 @@ FLOOR = {0: 0x00, 5: 0x04, 30: 0x00, 34: 0x02, 38: 0x12, 42: 0x00, 50: 0x09, 54:
          80: 0x10, 84: 0x00, 90: 0x08, 140: 0x00, 150: 0x02, 220: 0x00, 230: 0x04,
          260: 0x01, 264: 0x00, 300: 0x05, 304: 0x00, 330: 0x10, 334: 0x00, 360: 0x02,
          420: 0x00, 425: 0x08, 470: 0x00, 480: 0x01, 520: 0x00}
+TURN = {0: 0x02, 60: 0x01, 100: 0x02, 330: 0x01, 420: 0x02, 470: 0x01}   # turning back as the view scrolls
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
     for what, keys, script in (('riding down and up', ['type:2'], RIDE),
+                               ('turning back as the view scrolls', ['type:2'], TURN),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR)):
         n = 900
         cmds = keys + [f'until:{at("lp_end")}']

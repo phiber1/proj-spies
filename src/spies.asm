@@ -2631,20 +2631,32 @@ car_init:       fdb     CAR_Y0
                 fdb     0
                 fcb     0, SIDE_R_B, SIDE_F, NFL-1, 65, 0
 
-; view_follow: the center car leaving the view (not already scrolling): the
-; next view, that way
+; view_follow: the view that holds the center car, while we ride it: the
+; car out of the view it's going to (vt_to), that way, a view on.  While
+; the view still scrolls, only the way the car is moving (a car turned
+; back before the scroll's done: the scroll turns back with it)
 view_follow:    tst     p_mode          ; (on a floor: we're on the view)
                 bne     vf_r
                 ldd     vt
                 subd    vt_to
-                bne     vf_r
-                ldd     cars            ; (the center car's bottom past the
-                                        ; ... view's?)
-                addd    #CAR_H
-                subd    vt
+                beq     vf_f0
+                bcs     vf_sd           ; (scrolling: only the car's way)
+                tst     cars+2          ; (scrolling up: the car going
+                beq     vf_dn           ; ... down?)
+                bra     vf_up
+vf_sd:          tst     cars+2          ; (scrolling down: going up?)
+                beq     vf_r
+                bra     vf_up
+vf_f0:          ldd     cars            ; (still: its top above the view's?)
+                subd    vt_to
+                bcs     vf_go_up
+vf_dn:          ldd     cars            ; (its bottom past the view's end?
+                addd    #CAR_H          ; ... unsigned: above the view
+                subd    vt_to           ; ... reads as far below)
+                bcs     vf_r
                 subd    #VIEW
-                bls     vf_f1
-                ldd     vt
+                bls     vf_r
+                ldd     vt_to
                 addd    #STEP_VIEW
                 std     c_t             ; (no CMPD on the 6803)
                 subd    #MAX_TOP
@@ -2652,10 +2664,10 @@ view_follow:    tst     p_mode          ; (on a floor: we're on the view)
                 bls     vf_set
                 ldd     #MAX_TOP
                 bra     vf_set
-vf_f1:          ldd     cars            ; (its top above the view's?)
-                subd    vt
+vf_up:          ldd     cars            ; (its top above the view's?)
+                subd    vt_to
                 bcc     vf_r
-                ldd     vt
+vf_go_up:       ldd     vt_to
                 subd    #STEP_VIEW
                 bcc     vf_set
                 ldd     #0
