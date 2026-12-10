@@ -3328,9 +3328,19 @@ c_bg:           ldab    c_l
                 ldx     c_src
                 bsr     c_copy4
                 ldab    c_l             ; (above the car now: its cable;
-                clra                    ; ... below it, the shaft empty)
-                subd    c_nt
-                bpl     cb_r
+                clra                    ; ... below it, the shaft empty;
+                subd    c_nt            ; ... above the shaft's top, none:
+                bpl     cb_r            ; ... a car at its top floor has
+                ldaa    c_fmin          ; ... its roof in the slab above)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #HB_TOP
+                subd    vt
+                std     c_t
+                ldab    c_l
+                clra
+                subd    c_t
+                bmi     cb_r
                 ldx     c_dst
                 ldaa    1,x
                 oraa    #CABLE

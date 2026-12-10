@@ -91,7 +91,8 @@ def line(f, kind, marked=()):
     return px
 
 
-CAR_H = 44              # the elevator car: lines (its floor on the slab)
+CAR_H = 58              # the elevator car: lines (its floor on the slab, its
+                        # ... roof in the slab above: level with the floor above)
 SPY = [                 # the rider (our spy: no hat, unlike the enemies, so he
     "........",         # ... stands out): 8 pixels, each row two lines
     "..WWWW..",
