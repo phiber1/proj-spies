@@ -195,6 +195,7 @@ p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_lfl           rmb     1               ; on a car's roof: the floor it's level
                                         ; ... with
+ce_t            rmb     2               ; c_ends: scratch
 vf_y            rmb     2               ; view_follow: what's followed: top,
 vf_b            rmb     2               ; ... bottom
 sp_us           rmb     1               ; spy_draw: us (the lines we leave:
@@ -3127,7 +3128,8 @@ ct_go:          ldaa    p_cfl           ; (at its ends: the other way)
 ct_g1:          cmpa    c_fmin
                 bne     ct_mv
                 clr     cdir
-ct_mv:          ldd     cy
+ct_mv:          jsr     c_ends          ; (at its shaft's end: the other way)
+                ldd     cy
                 tst     cdir
                 bne     ct_m1
                 addd    #CAR_SPD
@@ -3158,18 +3160,8 @@ car_move:       jsr     cm_hurry        ; (the center car out of view: its
                 beq     cm_r0
                 dec     cpause
 cm_r0:          rts
-cm_go:          ldaa    cdist           ; (leaving a floor at its shaft's
-                cmpa    #HB_FLOOR_H     ; ... end: the other way, whichever
-                bne     cm_g1           ; ... way it came: a car we stepped
-                ldaa    cfl             ; ... out of may face its end)
-                cmpa    c_fmin
-                bne     cm_g0
-                clr     cdir
-cm_g0:          cmpa    c_fmax
-                bne     cm_g1
-                ldaa    #$FF
-                staa    cdir
-cm_g1:          ldab    #CAR_SPD        ; (its step: twice, hurrying, if the
+cm_go:          jsr     c_ends          ; (at its shaft's end: the other way)
+                ldab    #CAR_SPD        ; (its step: twice, hurrying, if the
                 tst     cm_h            ; ... floor's lines take it evenly)
                 beq     cm_f0
                 ldaa    cdist
@@ -3230,6 +3222,32 @@ cm_f2:          deca
                 bne     cm_r
                 clr     cdir            ; (its top floor: down again)
 cm_r:           rts
+
+; c_ends: the car (its copy) at or past its shaft's end, the way it's
+; going (its top floor going up, its bottom going down): it turns.  Its
+; place itself, not its counts: whatever the way it got there, no car
+; leaves its shaft
+c_ends:         tst     cdir
+                beq     ce_dn
+                ldaa    c_fmin          ; (up: its top floor's row)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #CAR_Y0
+                std     ce_t
+                ldd     cy
+                subd    ce_t
+                bhi     ce_r
+                clr     cdir
+                rts
+ce_dn:          ldaa    c_fmax          ; (down: its bottom floor's row)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #CAR_Y0
+                subd    cy
+                bhi     ce_r
+                ldaa    #$FF
+                staa    cdir
+ce_r:           rts
 
 ; cm_hurry: cm_h set if this is the center car and it's out of the view
 cm_hurry:       clr     cm_h
@@ -3336,12 +3354,26 @@ car_init:       fdb     CAR_Y0
                 fdb     0
                 fcb     0, SIDE_R_B, SIDE_F, NFL-1, 65, 0
 
-; view_follow: the view that holds our car, while we ride it: the
+; view_follow: the view that holds our car, while we ride it (in it,
+; or on its roof, us too): the
 ; car out of the view it's going to (vt_to), that way, a view on.  While
 ; the view still scrolls, only the way the car is moving (a car turned
 ; back before the scroll's done: the scroll turns back with it)
-view_follow:    tst     p_mode          ; (on a floor: we're on the view)
-                bne     vf_r
+view_follow:    ldaa    p_mode          ; (on a floor: we're on the view)
+                cmpa    #1
+                beq     vf_r
+                ldx     p_car           ; (followed: the car, from its top
+                ldd     0,x             ; ... to its bottom; us on its roof,
+                std     vf_y            ; ... from our jump's top)
+                addd    #CAR_H
+                std     vf_b
+                ldaa    p_mode
+                cmpa    #2
+                bne     vf_y0
+                ldd     vf_y
+                subd    #SPY_H+JUMP_H
+                std     vf_y
+vf_y0:
                 ldd     vt
                 subd    vt_to
                 beq     vf_f0
@@ -3354,14 +3386,12 @@ vf_sd:          ldx     p_car
                 tst     2,x             ; (scrolling down: going up?)
                 beq     vf_r
                 bra     vf_up
-vf_f0:          ldx     p_car           ; (still: its top above the view's?)
-                ldd     0,x
+vf_f0:          ldd     vf_y            ; (still: its top above the view's?)
                 subd    vt_to
                 bcs     vf_go_up
-vf_dn:          ldx     p_car           ; (its bottom past the view's end?
-                ldd     0,x
-                addd    #CAR_H          ; ... unsigned: above the view
-                subd    vt_to           ; ... reads as far below)
+vf_dn:          ldd     vf_b            ; (its bottom past the view's end?
+                subd    vt_to           ; ... unsigned: above the view
+                                        ; ... reads as far below)
                 bcs     vf_r
                 subd    #VIEW
                 bls     vf_r
@@ -3373,8 +3403,7 @@ vf_dn:          ldx     p_car           ; (its bottom past the view's end?
                 bls     vf_set
                 ldd     #MAX_TOP
                 bra     vf_set
-vf_up:          ldx     p_car           ; (its top above the view's?)
-                ldd     0,x
+vf_up:          ldd     vf_y            ; (its top above the view's?)
                 subd    vt_to
                 bcc     vf_r
 vf_go_up:       ldd     vt_to
