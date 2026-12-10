@@ -33,9 +33,13 @@ walking, ducking, jumping and shooting; and you.
 - With an elevator stopped at the floor below, its roof is level with
   you: walk onto it and ride it, wherever it goes, on your side of the
   cable. Z crouches, W jumps, SPACE shoots either way; when the roof
-  is level with a floor, walk or jump off.
+  is level with a floor, walk or jump off. Ride it all the way up
+  without getting off and you're scrunched.
+- The shafts go on down past the ground floor: a fall there is a long
+  one.
 
-A fall (for now) counts as a hit and starts you again at the top.
+A fall or a scrunch (for now) counts as a hit and starts you again at
+the top. The top floor, where you begin, has no enemies at first.
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the
 next level, E the enemies placed anew.
 
