@@ -193,6 +193,7 @@ p_dtime         rmb     1
 p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
+p_sq            rmb     1               ; on a car's roof: scrunched
 p_lfl           rmb     1               ; on a car's roof: the floor it's level
                                         ; ... with
 ce_t            rmb     2               ; c_ends: scratch
@@ -2144,8 +2145,10 @@ shotm:          fcb     $FF,$00, $3F,$C0, $0F,$F0, $03,$FC   ; (4 white pixels)
 ; ---- us
 P_ST_T          equ     8               ; (updates our shooting pose shows)
 FALL_WAIT       equ     45              ; (fallen: updates before the next of us)
+SQ_T            equ     20              ; (scrunched: updates crouched, then dead)
 player_init:    clr     p_mode          ; (in the elevator, at the top)
                 clr     p_fall
+                clr     p_sq
                 clr     p_st
                 ldaa    #$FF
                 staa    p_fk
@@ -2548,8 +2551,29 @@ pst_f1:         staa    plr+S_POSE
 ; and the roof level with a floor: off that way), SPACE a shot either
 ; way; A, S a step on our side of the cable (it blocks: px, px+1 left
 ; of it, px+6, px+7 right), off its edge onto a floor it's level with
-pm_roof:        ldx     #plr
-                tst     S_JT,x          ; (a jump: up and down again)
+pm_roof:        tst     p_fall          ; (scrunched dead: the wait)
+                beq     pr_f0
+                jmp     p_falling
+pr_f0:          ldx     #plr
+                tst     p_sq            ; (scrunched: crouching a moment,
+                beq     pr_f0a          ; ... then dead)
+                ldaa    #1
+                staa    S_DT,x
+                dec     p_sq
+                beq     pr_sqd
+                jmp     pm_pose
+pr_sqd:         inc     p_sq            ; (the car still stopped)
+                ldaa    #2
+                staa    p_fall
+                ldaa    #FALL_WAIT
+                staa    p_dtime
+                ldaa    hits
+                adda    #1
+                daa
+                staa    hits
+                inc     hits_d
+                jmp     pm_pose
+pr_f0a:         tst     S_JT,x          ; (a jump: up and down again)
                 beq     pr_f1
                 dec     S_JT,x
                 jsr     p_stand
@@ -2676,7 +2700,10 @@ pok_no:         ldx     #plr
                 clc
                 rts
 
-; p_ride: on a roof: our row with the car's (after it moved)
+; p_ride: on a roof: our row with the car's (after it moved).  Riding
+; up to the shaft's top (we don't get off): our head would go a step
+; past it: scrunched (the car stops there, we crouch a moment: then
+; dead)
 p_ride:         ldaa    p_mode
                 cmpa    #2
                 bne     prd_r
@@ -2684,6 +2711,36 @@ p_ride:         ldaa    p_mode
                 ldd     0,x
                 subd    #SPY_H
                 std     plr+S_ROW
+                tst     p_fall          ; (fallen, or scrunched: as we are)
+                bne     prd_r
+                tst     p_sq
+                bne     prd_r
+                ldaa    10,x            ; (the shaft's top: its top floor's
+                ldab    #HB_FLOOR_H     ; ... first row)
+                mul
+                addd    #HB_TOP+CAR_SPD
+                std     ce_t
+                ldab    plr+S_JT        ; (our top, a step on: past it?
+                ldx     #jumptab        ; ... scrunched: the car stops, we
+                abx                     ; ... crouch a moment, dead)
+                ldab    0,x
+                clra
+                std     sk_l
+                ldd     plr+S_ROW
+                subd    sk_l
+                subd    ce_t
+                bpl     prd_r
+                ldaa    #SQ_T
+                staa    p_sq
+                ldaa    #1
+                staa    plr+S_DT
+                clr     plr+S_JT
+                clr     p_st
+                ldaa    #2              ; (the crouch, facing our way)
+                tst     plr+S_DIR
+                bpl     prd_f1
+                ldaa    #9
+prd_f1:         staa    plr+S_POSE
 prd_r:          rts
 
 ; p_jstep: a jump's pixel across (p_jx): on our stretch; into our car's
@@ -3427,16 +3484,16 @@ cmv_b1:         stx     c_rec
 cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
                 bne     cmv_f1a         ; ... in or out: it stays)
                 clr     c0_wait         ; (we've stepped out: no more waiting)
-                ldaa    p_mode          ; (us on its roof: on its way, its
-                cmpa    #2              ; ... top floor one lower: not
-                beq     cmv_rf          ; ... through the building's roof)
+                tst     p_fall          ; (us falling, or fallen, or
+                bne     cmv_f2          ; ... scrunched on its roof: it
+                tst     p_sq            ; ... stays)
+                bne     cmv_f2
+                ldaa    p_mode          ; (us on its roof: on its way)
+                cmpa    #2
+                beq     cmv_f1a
                 jsr     p_inshaft
                 bcs     cmv_f2
 cmv_f1a:        jsr     car_move
-                bra     cmv_f2
-cmv_rf:         inc     c_fmin
-                jsr     car_move
-                dec     c_fmin
 cmv_f2:         jsr     car_save
                 ldx     c_rec
                 ldab    #CREC
@@ -3535,17 +3592,21 @@ vf_y0:
                 bra     vf_up
 vf_sd:          ldx     p_car
                 tst     2,x             ; (scrolling down: going up?)
-                beq     vf_r
-                bra     vf_up
+                bne     vf_up
+                rts
 vf_f0:          ldd     vf_y            ; (still: its top above the view's?)
                 subd    vt_to
                 bcs     vf_go_up
 vf_dn:          ldd     vf_b            ; (its bottom past the view's end?
                 subd    vt_to           ; ... unsigned: above the view
                                         ; ... reads as far below)
-                bcs     vf_r
+                bcc     vfx1
+                rts
+vfx1:
                 subd    #VIEW
-                bls     vf_r
+                bhi     vfx2
+                rts
+vfx2:
                 ldd     vt_to
                 addd    #STEP_VIEW
                 std     c_t             ; (no CMPD on the 6803)
@@ -3560,16 +3621,31 @@ vf_d1:          ldaa    p_mode          ; (on a roof: not past our top; us
                 subd    c_t             ; ... three floors apart: else up
                 bcc     vf_s1           ; ... and down, over and over)
                 ldd     vf_y
-                std     c_t
+                subd    #VT0            ; (no higher than the first view)
+                bcc     vf_d2
+                ldd     #VT0+0
+                bra     vf_d3
+vf_d2:          ldd     vf_y
+vf_d3:          std     c_t
                 bra     vf_s1
 vf_up:          ldd     vf_y            ; (its top above the view's?)
                 subd    vt_to
-                bcc     vf_r
+                bcs     vfx3
+                rts
+vfx3:
 vf_go_up:       ldd     vt_to
                 subd    #STEP_VIEW
                 bcc     vf_u1
                 ldd     #0
 vf_u1:          std     c_t
+                subd    #VT0            ; (on a roof, our top held in view:
+                bcc     vf_u2           ; ... no higher than the first view)
+                ldaa    p_mode
+                cmpa    #2
+                bne     vf_u2
+                ldd     #VT0
+                std     c_t
+vf_u2:
                 ldaa    p_mode          ; (on a roof: not past the car's
                 cmpa    #2              ; ... bottom)
                 bne     vf_s1

@@ -125,6 +125,9 @@ ROOF = {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00, 200: 0x10, 202: 0x00
 # (out at the top, left; the car a floor down, its roof level with us: onto it, against the
 # cable; a shot, a crouch, riding down; a jump; off at the floor below; the car gone on:
 # walking into its empty shaft, a fall)
+SCRUNCH = {0: 0x02, 56: 0x00, 60: 0x08, 80: 0x00, 445: 0x04, 470: 0x00}
+# (out on floor 2, right; the car back up a floor below: onto its roof from the right, against
+# the cable; up with it to the top, not getting off: scrunched, dead; the next of us)
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
@@ -133,6 +136,7 @@ def t_screen():
                                ('riding a side elevator', ['type:2'], SIDE),
                                ('jumping across a shaft, and falling', ['type:2'], JUMPS),
                                ('riding on a car\'s roof', ['type:2'], ROOF),
+                               ('scrunched on a roof at the top', ['type:2'], SCRUNCH),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR)):
         n = 900
         cmds = keys + [f'until:{at("lp_end")}']
