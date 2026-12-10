@@ -31,7 +31,7 @@ def block(name):
     return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
             for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
 PATS, ART, US = block('hb_pats'), block('spy_art'), block('us_art')
-CARS = [block('car_empty'), block('car_art'), block('car_shr'), block('car_shl')]   # (car_tab)
+CARS = [block('car_empty'), block('car_art'), block('car_shr'), block('car_shl'), block('car_artl')]   # (car_tab)
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
 VIEW = 176
 NPOOL, HREC = 18, 16

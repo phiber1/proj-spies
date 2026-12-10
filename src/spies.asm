@@ -1020,15 +1020,16 @@ smv_pa:         tst     S_DIR,x
                 bpl     smv_p2
                 inca
                 bra     smv_p2
-smv_p0:         clra                    ; (ducking 2; else walking 0, 1 by
-                tst     S_DT,x          ; ... its x)
-                beq     smv_p1
-                ldaa    #2
-                bra     smv_p2
-smv_p1:         ldaa    S_X,x
+smv_p0:         ldaa    #2              ; (ducking 2; else walking 0, 1 by
+                tst     S_DT,x          ; ... its x; facing left, +7)
+                bne     smv_pl
+                ldaa    S_X,x
                 lsra
                 lsra
                 anda    #1
+smv_pl:         tst     S_DIR,x
+                bpl     smv_p2
+                adda    #7
 smv_p2:         staa    S_POSE,x
 smv_nx:         ldx     sp_rec
                 ldab    #SREC
@@ -1102,8 +1103,8 @@ fr_f2:          psha
                 addd    #SHOT_ROW       ; ... crouching)
                 std     sp_d
                 ldaa    S_POSE,x
-                cmpa    #2
-                bne     fr_f3
+                jsr     pose_low
+                bcc     fr_f3
                 ldd     sp_d
                 addd    #SHOT_ROWD-SHOT_ROW
                 std     sp_d
@@ -1215,15 +1216,27 @@ fig_box:        ldx     sp_rec
                 std     fb_top
                 addd    #31
                 std     fb_bot
-                ldaa    S_POSE,x        ; (crouching: 2, 5, 6)
-                cmpa    #2
-                beq     fbx_c
-                cmpa    #5
-                bcs     fbx_r
-fbx_c:          ldd     fb_top
+                ldaa    S_POSE,x        ; (crouching: 2, 5, 6, 9)
+                jsr     pose_low
+                bcc     fbx_r
+                ldd     fb_top
                 addd    #12
                 std     fb_top
 fbx_r:          clc
+                rts
+
+; pose_low: carry set if pose A is a crouch (2, 5, 6, 9)
+pose_low:       cmpa    #2
+                beq     pl_yes
+                cmpa    #5
+                beq     pl_yes
+                cmpa    #6
+                beq     pl_yes
+                cmpa    #9
+                beq     pl_yes
+                clc
+                rts
+pl_yes:         sec
                 rts
 ; box_hit: shot h_rec over the box: carry set (its x .. x+3 on fb_x ..
 ; +7, its row .. row+1 on fb_top .. fb_bot)
@@ -1948,14 +1961,11 @@ pmc_f1:         bitb    #J_RIGHT
                 beq     pmc_f2
                 ldaa    #1
                 staa    plr+S_DIR
-pmc_f2:         tst     p_st            ; (a shot's pose: on, then back)
-                beq     pmc_f3
+pmc_f2:         tst     p_st            ; (a shot's pose: on, then back;
+                beq     pmc_f2a         ; ... else facing our way)
                 dec     p_st
                 bne     pmc_f3
-                ldaa    #1
-                ldx     p_car
-                staa    13,x
-                inc     p_cd
+pmc_f2a:        jsr     p_rider
 pmc_f3:         tst     pm_fire         ; (fire: standing only, here)
                 beq     pmc_f4
                 tst     p_st
@@ -2001,7 +2011,7 @@ pmc_o1:         ldaa    #1              ; out: on the floor, at the shaft
                 std     plr+S_ROW
                 ldaa    p_cfl           ; (our floor; we walk out from the
                 staa    p_fl            ; ... car's middle, as we stand)
-                clr     plr+S_POSE
+                jsr     p_stand
                 clr     plr+S_DT
                 clr     plr+S_JT
                 clr     plr+S_OK
@@ -2028,7 +2038,7 @@ pm_floor:       jsr     p_near          ; on a floor (our car: by us)
                 jsr     p_inshaft       ; ... down)
                 bcc     pmf_j3
                 stab    plr+S_X
-pmf_j3:         clr     plr+S_POSE
+pmf_j3:         jsr     p_stand
                 jmp     pm_end
 pmf_f1:         tst     p_st            ; (a shot's pose: held a moment)
                 beq     pmf_f2
@@ -2090,7 +2100,7 @@ pmf_j1:         bitb    #J_RIGHT
                 ldaa    #1
                 staa    S_DIR,x
 pmf_j2:         staa    p_jx
-                clr     S_POSE,x
+                jsr     p_stand
                 jmp     pm_end
 pmf_f6:         bitb    #J_LEFT|J_RIGHT ; (A, S: a pixel that way)
                 beq     pm_pose
@@ -2117,13 +2127,16 @@ po_f0:          tst     S_DIR,x
                 bpl     po_f3
                 inca
                 bra     po_f3
-po_f1:          ldaa    #2
+po_f1:          ldaa    #2              ; (facing left: +7)
                 tst     S_DT,x
-                bne     po_f3
+                bne     po_fl
                 ldaa    S_X,x
                 lsra
                 lsra
                 anda    #1
+po_fl:          tst     S_DIR,x
+                bpl     po_f3
+                adda    #7
 po_f3:          staa    S_POSE,x
 pm_end:         tst     p_cd            ; (the car's art changed: drawn anew)
                 beq     pme_r
@@ -2208,14 +2221,34 @@ p_inshaft:      ldaa    plr+S_X
 pis_no:         clc
                 rts
 
+; p_stand: our pose standing (walking's first), facing our way
+p_stand:        clra
+                tst     plr+S_DIR
+                bpl     pst_f1
+                ldaa    #7
+pst_f1:         staa    plr+S_POSE
+                rts
+
+; p_rider: our car's art: us in it facing our way (car_tab 1 right,
+; 4 left); changed: drawn anew
+p_rider:        ldaa    #1
+                tst     plr+S_DIR
+                bpl     pri_f1
+                ldaa    #4
+pri_f1:         ldx     p_car
+                cmpa    13,x
+                beq     pri_r
+                staa    13,x
+                inc     p_cd
+pri_r:          rts
+
 ; p_into: in the car's middle: in it (its art: us standing; our figure
 ; under it, not taken off: the car drawn anew covers it)
 p_into:         clr     p_mode
                 clr     p_st
                 clr     plr+S_OK
+                jsr     p_rider
                 ldx     p_car
-                ldaa    #1
-                staa    13,x
                 ldaa    12,x            ; (its pause afresh: then on its
                 staa    3,x             ; ... way, with us, if we don't
                 inc     p_cd            ; ... steer)

@@ -111,45 +111,51 @@ SPY = [                 # the rider (our spy: no hat, unlike the enemies, so he
 ]
 
 
-ENEMY = {               # the enemy spies' poses: 8 pixels, rows doubled
+ENEMY = {               # the enemy spies' poses, side on, facing right (the
+    # ... left ones mirrored): 8 pixels, rows doubled; a hat, its brim out
+    # ... front, a nose; walking: two strides
     "walk1": [
-        "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
-        ".WWWWWW.", "WWWWWWWW", "WWWWWWWW", "OWWWWWWO", ".WWWWWW.",
-        ".WWWWWW.", ".WW..WW.", ".WW..WW.", ".WW..WW.", ".WW..WW.",
-        "WWW..WWW"],
+        "..WWWW..", ".WWWWWWW", "..OOOOO.", "..OOOO..", "...OO...",
+        "..WWWW..", ".WWWWW..", ".WWWWW..", ".WWWOW..", "..WWWW..",
+        "..WWWW..", "..WWWW..", ".WW..WW.", ".W....W.", "WW....WW",
+        "WWW...WW"],
     "walk2": [
-        "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
-        ".WWWWWW.", "WWWWWWWW", "WWWWWWWW", "OWWWWWWO", ".WWWWWW.",
-        ".WWWWWW.", "..WWWW..", "..WWWW..", "..W..W..", ".WW..WW.",
-        "WW....WW"],
+        "..WWWW..", ".WWWWWWW", "..OOOOO.", "..OOOO..", "...OO...",
+        "..WWWW..", "..WWWW..", "..WWWW..", "..WWOW..", "..WWWW..",
+        "..WWWW..", "...WW...", "...WW...", "...WW...", "...WW...",
+        "...WWWW."],
     "duck": ["........"] * 6 + [
-        "..WWWW..", ".WWWWWW.", "..OOOO..", ".WWWWWW.", "WWWWWWWW",
-        "WWWWWWWW", "OWWWWWWO", ".WW..WW.", ".WW..WW.", "WWW..WWW"],
-    # shooting, facing right: the arm out at the shot's height (row 5:
-    # lines 10-11 standing; row 11: lines 22-23 crouching), hand, gun
+        "..WWWW..", ".WWWWWWW", "..OOOOO.", "..WWWW..", ".WWWWW..",
+        ".WWWWO..", "WWWWWW..", ".WW.WW..", ".WW..WW.", "WWW..WWW"],
+    # shooting: the arm out at the shot's height (row 5: lines 10-11
+    # standing; row 11: lines 22-23 crouching), the hand, the gun
     "shoot": [
-        "..WWWW..", ".WWWWWW.", "..OOOO..", "..OOOO..", "...OO...",
-        ".WWWWWOB", ".WWWWW..", ".WWWWW..", ".WWWWW..", ".WWWWW..",
-        ".WWWWW..", ".WW.WW..", ".WW.WW..", ".WW.WW..", ".WW.WW..",
-        "WWW.WWW."],
+        "..WWWW..", ".WWWWWWW", "..OOOOO.", "..OOOO..", "...OO...",
+        "..WWWWOB", "..WWWW..", "..WWWW..", "..WWWW..", "..WWWW..",
+        "..WWWW..", "..WWWW..", "..WW.W..", "..W..W..", "..W..W..",
+        ".WWW.WWW"],
     "dshoot": ["........"] * 6 + [
-        "..WWWW..", ".WWWWWW.", "..OOOO..", ".WWWWW..", "WWWWWW..",
-        ".WWWWWOB", "OWWWWW..", ".WW.WW..", ".WW.WW..", "WWW.WWW."],
+        "..WWWW..", ".WWWWWWW", "..OOOOO.", "..WWWW..", ".WWWWW..",
+        ".WWWWWOB", "WWWWWW..", ".WW.WW..", ".WW..WW.", "WWW..WWW"],
 }
-ENEMY["shootl"] = [r[::-1] for r in ENEMY["shoot"]]     # (facing left)
-ENEMY["dshootl"] = [r[::-1] for r in ENEMY["dshoot"]]
-POSES = ("walk1", "walk2", "duck", "shoot", "shootl", "dshoot", "dshootl")
+for _p in ("walk1", "walk2", "duck", "shoot", "dshoot"):     # (facing left)
+    ENEMY[_p + "l"] = [r[::-1] for r in ENEMY[_p]]
+# (the poses' numbers: 0-6 as they were, facing left 7-9 after them)
+POSES = ("walk1", "walk2", "duck", "shoot", "shootl", "dshoot", "dshootl",
+         "walk1l", "walk2l", "duckl")
 SPY_ROW = 20            # an enemy's top, rows below its floor's top
 SPY_H = 32
 
 
-def us(rows, crouched):
+def us(rows, crouched, left):
     """our spy from an enemy's pose: a bare head (no hat), a blue coat,
     orange shoes; the hands and the gun as they are"""
     top = 6 if crouched else 0
-    head = ["........", "..WWWW..", "..WWWW..", "..WWWW..", "...WW..."]
+    head = ["........", "..WWWW..", "..WWWWW.", "..WWWW..", "...WW..."]
     if crouched:
-        head = ["..WWWW..", "..WWWW..", "..WWWW.."]
+        head = ["..WWWW..", "..WWWWW.", "..WWWW.."]
+    if left:
+        head = [r[::-1] for r in head]
     out = list(rows)
     out[top:top + len(head)] = head
     for r in range(top + len(head), 16):
@@ -158,12 +164,12 @@ def us(rows, crouched):
     return out
 
 
-US = {p: us(ENEMY[p], p in ("duck", "dshoot", "dshootl")) for p in POSES}
+US = {p: us(ENEMY[p], p.startswith(("duck", "dshoot")), p.endswith("l")) for p in POSES}
 
 
 def spy_art(art=ENEMY):
     """each pose (POSES: 0 walk1, 1 walk2, 2 duck, 3 shoot right, 4 left,
-    5 crouching right, 6 left), shift 0-3, row 0-15: over 12 pixels,
+    5 crouching right, 6 left; facing left: 7 walk1, 8 walk2, 9 duck), shift 0-3, row 0-15: over 12 pixels,
     each byte's mask (11: the background stays) then its art"""
     col = {"B": B, "O": O, "W": W}
     out = []
@@ -294,10 +300,12 @@ def main():
     print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")
     print("car_int:                         ; an empty car's inside (its walls), 4 bytes:")
     print("                fcb     " + ",".join(f"${v:02X}" for v in car(False)[20]) + "  ; ... the same down its middle")
-    print("car_tab:                         ; the cars' art: empty, us, us shooting")
-    print("                fdb     car_empty, car_art, car_shr, car_shl  ; ... right, left")
-    for name, rider, pose in (("car_art", True, "walk1"), ("car_empty", False, "walk1"),
-                              ("car_shr", True, "shoot"), ("car_shl", True, "shootl")):
+    print("car_tab:                         ; the cars' art: empty, us (facing right),")
+    print("                fdb     car_empty, car_art, car_shr, car_shl, car_artl")
+    print("                                 ; ... us shooting right, left; us facing left")
+    for name, rider, pose in (("car_art", True, "walk2"), ("car_empty", False, "walk1"),
+                              ("car_shr", True, "shoot"), ("car_shl", True, "shootl"),
+                              ("car_artl", True, "walk2l")):
         print(f"{name}:")
         for r in car(rider, pose):
             print("                fcb     " + ",".join(f"${v:02X}" for v in r))
