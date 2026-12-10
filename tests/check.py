@@ -7,7 +7,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
            elevator cars, the enemies as drawn, their shots over them all):
            with two sets of enemies, the view scrolling (and turning back
            with the car), a side elevator ridden, a jump across an empty shaft,
-           falls down it (short, and the cable in the way)
+           falls down it (short, and the cable in the way),
+           a ride on a car's roof, a walk off the edge
   cars     no elevator car cut by the scroll's lines: each car whole, as
            drawn, just before the cars are drawn again (the beam would
            see a cut one)
@@ -25,7 +26,7 @@ ROMS = os.path.join(VMC10, 'roms')
 BUILD = os.path.join(ROOT, 'build')
 LST = open(os.path.join(BUILD, 'spies.lst')).read()
 SYM = {m[1]: int(m[2], 16) for m in re.finditer(r'(\w+) :\s+([0-9A-F]+) \S \|', LST)}
-SRC = open(os.path.join(BUILD, 'spies_bld.inc')).read()
+SRC = open(os.path.join(BUILD, 'spies_bld.inc')).read() + open(os.path.join(BUILD, 'spies_art.inc')).read()
 def const(n): return int(re.search(r'\b' + n + r'\s+equ\s+(\d+)', SRC)[1])
 def block(name):
     lines = SRC.split(name + ':')[1].splitlines()[1:]
@@ -107,15 +108,21 @@ FLOOR = {0: 0x00, 5: 0x04, 30: 0x00, 34: 0x02, 38: 0x12, 42: 0x00, 50: 0x09, 54:
          260: 0x01, 264: 0x00, 300: 0x05, 304: 0x00, 330: 0x10, 334: 0x00, 360: 0x02,
          420: 0x00, 425: 0x08, 470: 0x00, 480: 0x01, 520: 0x00}
 TURN = {0: 0x02, 60: 0x01, 100: 0x02, 330: 0x01, 420: 0x02, 470: 0x01}   # turning back as the view scrolls
-SIDE = {0: 0x02, 224: 0x00, 235: 0x04, 560: 0x02, 590: 0x00, 640: 0x04, 650: 0x00, 660: 0x08, 700: 0x00}
-# (down to floor 8, out left, to the left shaft: in when its car comes; down in it, A (the wall:
-# stays), out right)
+SIDE = {0: 0x02, 224: 0x00, 235: 0x04, 267: 0x00, 530: 0x04, 560: 0x00, 570: 0x02, 600: 0x00,
+        650: 0x04, 660: 0x00, 670: 0x08, 710: 0x00}
+# (down to floor 8, out left, to the left shaft's edge (its car away: not over it); in when
+# its car's come; down in it, A (the wall: stays), out right)
 JUMPS = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08,
          268: 0x00, 270: 0x05, 272: 0x00, 360: 0x04, 380: 0x00, 480: 0x08, 484: 0x00, 490: 0x09,
          492: 0x00, 620: 0x02, 700: 0x00}
 # (out on floor 2, the car gone up: across the empty shaft; back, short: a fall past the
 # view; the next of us out at the top, the car gone below: its cable touched, a fall to its
 # roof; the next, riding down)
+ROOF = {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00, 200: 0x10, 202: 0x00, 215: 0x02,
+        225: 0x00, 230: 0x01, 232: 0x00, 250: 0x04, 262: 0x00, 400: 0x08, 420: 0x00}
+# (out at the top, left; the car a floor down, its roof level with us: onto it, against the
+# cable; a shot, a crouch, riding down; a jump; off at the floor below; the car gone on:
+# walking into its empty shaft, a fall)
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
@@ -123,6 +130,7 @@ def t_screen():
                                ('turning back as the view scrolls', ['type:2'], TURN),
                                ('riding a side elevator', ['type:2'], SIDE),
                                ('jumping across a shaft, and falling', ['type:2'], JUMPS),
+                               ('riding on a car\'s roof', ['type:2'], ROOF),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR)):
         n = 900
         cmds = keys + [f'until:{at("lp_end")}']

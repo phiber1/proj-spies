@@ -9,6 +9,7 @@ numbers, a byte a row.  The game scrolls by drawing only the screen
 lines whose pattern changes.
 
     python3 tools/building.py > build/spies_bld.inc
+    python3 tools/building.py art > build/spies_art.inc
 
 Colors (artifact, at color phase 0): K black 00, B blue 01, O orange 10,
 W white 11.
@@ -220,6 +221,15 @@ def pack(px):
     return bytes(out)
 
 
+def art():
+    """the enemies' art (build/spies_art.inc: in the low segment; ours is
+    with the rest)"""
+    print("; spies_art.inc: made by tools/building.py art (the enemies' art)")
+    print("spy_art:                         ; pose, shift, row: mask, art x 3")
+    for r in spy_art():
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+
+
 def main():
     rnd = random.Random(7)
     pats, index, rows = [], {}, []
@@ -289,10 +299,7 @@ def main():
     for f in range(NFLOORS):
         m = margin(f)
         print(f"                fcb     {m + 1}, {128 - m - 5}")
-    print("spy_art:                         ; pose, shift, row: mask, art x 3")
-    for r in spy_art():
-        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
-    print("us_art:                          ; ... ours")
+    print("us_art:                          ; our art: pose, shift, row: mask, art x 3")
     for r in spy_art(US):
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print(f"CAR_H           equ     {CAR_H}")
@@ -328,4 +335,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    art() if sys.argv[1:] == ["art"] else main()

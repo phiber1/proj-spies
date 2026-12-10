@@ -36,6 +36,9 @@ build/p2decb: $(ENGINE)/tools/p2decb.c | build
 build/spies_bld.inc: tools/building.py | build
 	python3 tools/building.py > $@
 
+build/spies_art.inc: tools/building.py | build
+	python3 tools/building.py art > $@
+
 # cpp handles #include/#define, then ASL assembles and p2decb makes the
 # DECB binary, every byte checked to lie in the low or main segment
 # (build/flags-DEBUG: a build with other flags assembles again)
@@ -43,7 +46,7 @@ FLAGS := build/flags-$(DEBUG)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
-build/spies.s: src/spies.asm $(wildcard src/*.inc) build/spies_bld.inc $(ENGSRC) $(FLAGS) | build
+build/spies.s: src/spies.asm $(wildcard src/*.inc) build/spies_bld.inc build/spies_art.inc $(ENGSRC) $(FLAGS) | build
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/spies.p: build/spies.s
 	cd build && asl -q -L -U spies.s

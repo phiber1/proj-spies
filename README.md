@@ -13,11 +13,31 @@ interface, on an NTSC TV (artifact colors). You can also use the
 ## So far
 
 The building, three floors in view at a time, scrolling smoothly to the
-next three as the elevator leaves the view; the elevators (one in the
-middle, one each side on the lower floors); the secret doors, placed at
-random each game; enemy spies walking, ducking, jumping and shooting.
+next three as you ride; the elevators (one in the middle, one each side
+on the lower floors), each with its cable above it and an empty shaft
+below; the secret doors, placed at random each game; enemy spies
+walking, ducking, jumping and shooting; and you.
+
+**Controls** (the joystick, or W A S Z and SPACE):
+
+- In an elevator: W/Z ride it up and down (left alone, it carries on
+  its way after a pause); A/S face that way and, at a floor, step out;
+  SPACE shoots (standing only).
+- On a floor: A/S walk, Z crouches (with A/S: turn), W jumps (with
+  A/S: that way), SPACE shoots, standing or crouched. Walk into an
+  elevator stopped at your floor to get in.
+- An empty shaft (its elevator above you) can be jumped across, from
+  close to its edge; a short jump, or walking off the edge, is a fall.
+  With the elevator below you, its cable is in the way: a jump into it
+  is a fall too.
+- With an elevator stopped at the floor below, its roof is level with
+  you: walk onto it and ride it, wherever it goes, on your side of the
+  cable. Z crouches, W jumps, SPACE shoots either way; when the roof
+  is level with a floor, walk or jump off.
+
+A fall (for now) counts as a hit and starts you again at the top.
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the
-next level, S enemies a floor (none, one, two).
+next level, E the enemies placed anew.
 
 ## Building
 
