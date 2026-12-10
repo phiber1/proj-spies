@@ -178,6 +178,7 @@ c0_off          rmb     1               ; ... floors the center car's been
                                         ; ... to out of view
 cm_st           rmb     1
 c0_force        rmb     1               ; the center car drawn anew (its art)
+c0_wait         rmb     1               ; the game's start: the car waits for us
 p_force         rmb     1               ; us to be drawn again (an enemy drew
                                         ; ... next to us)
 pm_held         rmb     1               ; player_move: SPACE held, pressed
@@ -1871,8 +1872,9 @@ player_init:    clr     p_mode          ; (in the elevator, at the top)
                 staa    S_X,x
                 ldd     #HB_TOP+SPY_ROW
                 std     S_ROW,x
-                ldaa    #1              ; (the center car: us in it)
-                staa    cars+13
+                ldaa    #1              ; (the center car: us in it, waiting
+                staa    cars+13         ; ... for our first W or Z)
+                staa    c0_wait
                 rts
 
 ; car0_at: p_cfl, p_rem: the center car's floor and its lines past it
@@ -2404,7 +2406,10 @@ md_r:           rts
 ; each floor, turning at its ends), us riding
 car_ctl:        jsr     car0_at
                 ldab    joy
-                bitb    #J_UP
+                bitb    #J_UP|J_DOWN    ; (steered: no more waiting)
+                beq     ct_f0
+                clr     c0_wait
+ct_f0:          bitb    #J_UP
                 beq     ct_f1
                 tst     p_rem           ; (at its top floor: no)
                 bne     ct_up
@@ -2428,6 +2433,8 @@ ct_hold:        ldaa    c_pt            ; (held at an end: a pause after)
                 rts
 ct_f2:          tst     p_rem           ; (let go between floors: on)
                 bne     ct_mv
+                tst     c0_wait         ; (the game's start: still ours)
+                bne     ct_r
                 tst     cpause          ; (at a floor: its pause, then on
                 beq     ct_go           ; ... its own way)
                 dec     cpause
@@ -2562,6 +2569,7 @@ cmv_b1:         stx     c_rec
                 bra     cmv_f2
 cmv_f1:         cpx     #cars           ; (ours, us in its shaft, on our way
                 bne     cmv_f1a         ; ... in or out: it stays)
+                clr     c0_wait         ; (we've stepped out: no more waiting)
                 jsr     p_inshaft
                 bcs     cmv_f2
 cmv_f1a:        jsr     car_move
