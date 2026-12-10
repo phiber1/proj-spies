@@ -2823,7 +2823,18 @@ car_move:       jsr     cm_hurry        ; (the center car out of view: its
                 beq     cm_r0
                 dec     cpause
 cm_r0:          rts
-cm_go:          ldab    #CAR_SPD        ; (its step: twice, hurrying, if the
+cm_go:          ldaa    cdist           ; (leaving a floor at its shaft's
+                cmpa    #HB_FLOOR_H     ; ... end: the other way, whichever
+                bne     cm_g1           ; ... way it came: a car we stepped
+                ldaa    cfl             ; ... out of may face its end)
+                cmpa    c_fmin
+                bne     cm_g0
+                clr     cdir
+cm_g0:          cmpa    c_fmax
+                bne     cm_g1
+                ldaa    #$FF
+                staa    cdir
+cm_g1:          ldab    #CAR_SPD        ; (its step: twice, hurrying, if the
                 tst     cm_h            ; ... floor's lines take it evenly)
                 beq     cm_f0
                 ldaa    cdist
