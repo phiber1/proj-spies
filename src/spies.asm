@@ -194,6 +194,8 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+si_top          rmb     1               ; spies_init: none on the top floor
+top_pend        rmb     1               ; the top floor's enemy still to come
 p_lfl           rmb     1               ; on a car's roof: the floor it's level
                                         ; ... with
 ce_t            rmb     2               ; c_ends: scratch
@@ -325,7 +327,10 @@ start:          sei
                 jsr     place_secrets
                 ldaa    #1
                 staa    spf
-                jsr     spies_init
+                staa    si_top          ; (the game's start: none on the top
+                staa    top_pend        ; ... floor, where we begin; its
+                jsr     spies_init      ; ... chance comes when it's out of
+                clr     si_top          ; ... view)
                 clr     hits
                 ldaa    #1
                 staa    hits_d
@@ -385,6 +390,8 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jsr     shots_hit
                 jsr     view_follow
                 jsr     view_move
+                jsr     top_spawn       ; (the top floor out of view: its
+                                        ; ... enemy, maybe)
                 clr     sh_new          ; (the shots off first, before the
                 jsr     shots_draw      ; ... scroll and all: each puts back
                 jsr     redraw          ; ... what was under it; last, on
@@ -874,6 +881,7 @@ ks_f1:          cmpa    skey
                 staa    skey
                 tsta
                 beq     ks_r
+                clr     top_pend
                 jsr     spies_init      ; (the enemies placed anew)
                 ldaa    #1
                 staa    first           ; (everything drawn again)
@@ -913,6 +921,13 @@ si_g:           jsr     rnd             ; ... 3-5, 6-8, 9-11): 1 to 3
                 beq     si_g
                 incb
                 stab    sp_cnt
+                tst     si_top          ; (the top floor none: its view's
+                beq     si_p            ; ... two floors, one each at most)
+                tst     sp_l
+                bne     si_p
+                cmpb    #3
+                bne     si_p
+                dec     sp_cnt
 si_p:           jsr     rnd             ; (one: a floor of the three, a
                 tab                     ; ... side, both at random)
                 lsrb
@@ -924,7 +939,11 @@ si_p:           jsr     rnd             ; (one: a floor of the three, a
                 cmpb    #3
                 beq     si_p
                 addb    sp_l
-                stab    sp_own          ; (the floor)
+                stab    sp_own          ; (the floor; the top one none, at
+                bne     si_p0           ; ... the game's start)
+                tst     si_top
+                bne     si_p
+si_p0:
                 ldaa    #2*SREC         ; (its records: left, right)
                 mul
                 addd    #spies
@@ -960,8 +979,32 @@ si_p1:          jsr     si_bit
                 adda    #3
                 staa    sp_l
                 cmpa    #NFLOORS
-                bcs     si_g
-                rts
+                bcc     si_r
+                jmp     si_g
+si_r:           rts
+; top_spawn: the game's start left the top floor empty; once it's out
+; of view, its chance of an enemy, as any floor's: none or one, a side
+; at random
+top_spawn:      tst     top_pend
+                beq     ts_r
+                ldd     vt
+                subd    #HB_TOP+HB_FLOOR_H
+                bcs     ts_r
+                clr     top_pend
+                jsr     si_bit
+                tstb
+                beq     ts_r
+                jsr     si_bit
+                stab    sp_t+1
+                ldaa    #SREC
+                mul
+                addd    #spies
+                std     sp_rec
+                clr     sp_l
+                ldab    sp_t+1
+                jmp     si_one
+ts_r:           rts
+
 ; mix_seed: the free-running counter mixed into the random numbers (a
 ; new roll depends on just when it's made; reading FRC is safe: only a
 ; write disturbs it)
