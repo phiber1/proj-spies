@@ -194,6 +194,8 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+p_wblk          rmb     1               ; W pressed to stand up (or jump out
+                                        ; ... of a car): no jump till let go
 p_dk            rmb     1               ; dead: how (0 a fall, 1 shot or
 rs_fl           rmb     1               ; ... touched: a collapse), where
 rs_x            rmb     1               ; ... we come back: floor, x
@@ -2776,6 +2778,7 @@ SQ_T            equ     20              ; (scrunched: updates crouched, then dea
 player_init:    clr     p_mode          ; (in the elevator, at the top)
                 clr     p_fall
                 clr     p_sq
+                clr     p_wblk
                 clr     p_st
                 ldaa    #$FF
                 staa    p_fk
@@ -2894,27 +2897,30 @@ pmc_f3:         tst     pm_fire         ; (fire: standing only, here)
 pmc_f3a:        ldx     p_car
                 staa    13,x
                 inc     p_cd
-pmc_f4:         tst     p_rem           ; (at a floor: A or S out, not
-                bne     pmc_r           ; ... steering)
-                ldab    joy
-                bitb    #J_UP|J_DOWN
-                bne     pmc_r
-                bitb    #J_LEFT|J_RIGHT
-                beq     pmc_r
+                bra     pmc_f4
+pmc_x:          jmp     pm_end
+pmc_f4:         tst     p_rem           ; (at a floor: A or S out; W with
+                bne     pmc_x           ; ... it, a jump out that way; Z
+                ldab    joy             ; ... with it, nothing: only W or
+                bitb    #J_LEFT|J_RIGHT ; ... Z alone steers)
+                beq     pmc_x
+                bitb    #J_DOWN
+                bne     pmc_x
                 ldx     p_car           ; (a side car: out its open side
                 cpx     #cars+CREC      ; ... only)
                 bne     pmc_o0
                 bitb    #J_RIGHT
-                beq     pmc_r
+                beq     pmc_x
 pmc_o0:         cpx     #cars+2*CREC
                 bne     pmc_o2
                 bitb    #J_LEFT
-                beq     pmc_r
+                beq     pmc_x
 pmc_o2:         clr     p_side          ; (that side)
                 bitb    #J_LEFT
                 bne     pmc_o1
                 inc     p_side
-pmc_o1:         ldaa    #1              ; out: on the floor, at the shaft
+pmc_o1:         pshb                    ; out: on the floor, at the shaft
+                ldaa    #1
                 staa    p_mode
                 clr     p_st
                 ldaa    p_cfl
@@ -2937,6 +2943,20 @@ pmc_o1:         ldaa    #1              ; out: on the floor, at the shaft
                 ldaa    12,x
                 staa    3,x
                 inc     p_cd
+                pulb                    ; (W with it: out in a jump, that
+                bitb    #J_UP           ; ... way; standing up first)
+                beq     pmc_r
+                ldaa    #1
+                bitb    #J_LEFT
+                beq     pmc_j1
+                ldaa    #$FF
+pmc_j1:         staa    plr+S_DIR
+                staa    p_jx
+                ldaa    #JUMP_T
+                staa    plr+S_JT
+                ldaa    #1
+                staa    p_wblk
+                jsr     p_stand
 pmc_r:          jmp     pm_end
 pm_floor:       tst     p_fall          ; on a floor (falling: on with it)
                 beq     pmf_nf
@@ -2977,8 +2997,10 @@ pmf_f1:         tst     p_st            ; (a shot's pose: held a moment)
                 dec     p_st
                 jmp     pm_pose
 pmf_f2:         ldab    joy             ; (all of us in the car, at our
-                bitb    #J_UP|J_DOWN    ; ... floor: W or Z rides it, from
-                beq     pmf_f2a         ; ... anywhere in it: to its middle)
+                bitb    #J_LEFT|J_RIGHT ; ... floor: W or Z alone rides it,
+                bne     pmf_f2a         ; ... from anywhere in it: to its
+                bitb    #J_UP|J_DOWN    ; ... middle)
+                beq     pmf_f2a
                 ldaa    S_X,x           ; (x px+1 .. px+7)
                 suba    p_px
                 beq     pmf_f2a
@@ -2990,20 +3012,7 @@ pmf_f2:         ldab    joy             ; (all of us in the car, at our
                 staa    plr+S_X
                 jsr     p_into
                 jmp     pm_end
-pmf_f2a:        ldx     #plr
-                clr     S_DT,x          ; (Z: crouching; A, S with it: we
-                ldab    joy             ; ... turn that way, still down)
-                bitb    #J_DOWN
-                beq     pmf_f3
-                inc     S_DT,x
-                bitb    #J_LEFT
-                beq     pmf_c1
-                ldaa    #$FF
-                staa    S_DIR,x
-pmf_c1:         bitb    #J_RIGHT
-                beq     pmf_f3
-                ldaa    #1
-                staa    S_DIR,x
+pmf_f2a:        jsr     p_crouch        ; (Z: down, staying; W: up again)
 pmf_f3:         tst     pm_fire         ; (fire: standing or crouching)
                 beq     pmf_f4
                 jsr     p_fire
@@ -3015,13 +3024,11 @@ pmf_f4:         ldx     #plr
                 tst     S_DT,x
                 beq     pmf_f5
                 jmp     pm_pose
-pmf_f5:         ldab    joy             ; (W: a jump: up, or that way; not
-                bitb    #J_UP           ; ... in the shaft with its car here)
+pmf_f5:         ldab    joy             ; (W: a jump: up, or that way; just
+                bitb    #J_UP           ; ... stood up, W let go first)
                 beq     pmf_f6
-                jsr     p_inshaft
-                bcc     pmf_f5a
-                jsr     p_carhere
-                bcs     pmf_f6
+                tst     p_wblk
+                bne     pmf_f6
 pmf_f5a:        jsr     p_atred         ; (at a red door's knob: in it,
                 bcc     pmf_f5b         ; ... not a jump)
                 jmp     p_enter
@@ -3313,6 +3320,35 @@ pin_done:       ldaa    #TXT_BLUE       ; (shut, blue: done)
                 clr     p_ph
                 jmp     pm_end
 
+; p_crouch: crouching sticks: Z, down (A, S then only turn us); down,
+; W stands us up (that W only: a jump wants it let go and pressed
+; again: p_wblk); W let go: p_wblk off
+p_crouch:       ldab    joy
+                bitb    #J_UP
+                bne     pcr_f0
+                clr     p_wblk
+pcr_f0:         ldx     #plr
+                tst     S_DT,x
+                beq     pcr_up
+                bitb    #J_UP           ; (down: W stands us up)
+                beq     pcr_turn
+                clr     S_DT,x
+                ldaa    #1
+                staa    p_wblk
+                rts
+pcr_up:         bitb    #J_DOWN         ; (up: Z puts us down)
+                beq     pcr_r
+                inc     S_DT,x
+pcr_turn:       bitb    #J_LEFT         ; (A, S: that way, still down)
+                beq     pcr_t1
+                ldaa    #$FF
+                staa    S_DIR,x
+pcr_t1:         bitb    #J_RIGHT
+                beq     pcr_r
+                ldaa    #1
+                staa    S_DIR,x
+pcr_r:          rts
+
 ; p_stand: our pose standing (walking's first), facing our way
 p_stand:        clra
                 tst     plr+S_DIR
@@ -3349,19 +3385,7 @@ pr_f1:          tst     p_st            ; (a shot's pose: held a moment)
                 beq     pr_f2
                 dec     p_st
                 jmp     pm_pose
-pr_f2:          clr     S_DT,x          ; (Z: crouching, A, S turning)
-                ldab    joy
-                bitb    #J_DOWN
-                beq     pr_f3
-                inc     S_DT,x
-                bitb    #J_LEFT
-                beq     pr_c1
-                ldaa    #$FF
-                staa    S_DIR,x
-pr_c1:          bitb    #J_RIGHT
-                beq     pr_f3
-                ldaa    #1
-                staa    S_DIR,x
+pr_f2:          jsr     p_crouch        ; (Z: down, staying; W: up again)
 pr_f3:          tst     pm_fire         ; (fire: standing or crouching)
                 beq     pr_f4
                 jsr     p_fire
@@ -3373,9 +3397,11 @@ pr_f4:          ldx     #plr
                 tst     S_DT,x
                 beq     pr_f5
                 jmp     pm_pose
-pr_f5:          ldab    joy             ; (W)
+pr_f5:          ldab    joy             ; (W; just stood up, let go first)
                 bitb    #J_UP
                 beq     pr_f6
+                tst     p_wblk
+                bne     pr_f6
                 bitb    #J_LEFT|J_RIGHT ; (that way, off: level with a floor,
                 beq     pr_up           ; ... a floor that side)
                 jsr     p_levr
@@ -3590,7 +3616,9 @@ p_jstep:        ldaa    plr+S_X
                 jsr     p_clamp
                 staa    plr+S_X
                 rts
-pj_sh:          ldx     p_car           ; (the car below us: its cable up
+pj_sh:          jsr     p_carhere       ; (the car at our floor: into it,
+                bcs     pj_f1           ; ... through it)
+                ldx     p_car           ; (the car below us: its cable up
                 ldd     0,x             ; ... through our floor: touched, we
                 subd    #SPY_H          ; ... fall from it)
                 subd    plr+S_ROW
@@ -3667,7 +3695,12 @@ p_land:         jsr     p_inshaft
                 suba    p_px
                 cmpa    #16
                 bcc     pld_r
-                jsr     p_level
+                jsr     p_carhere       ; (the car at our floor: in it)
+                bcc     pld_f0
+                ldaa    p_rx
+                staa    plr+S_X
+                jmp     p_into
+pld_f0:         jsr     p_level
                 bcc     pld_fall
 pld_r:          rts
 
@@ -3911,6 +3944,7 @@ prg_f1:         ldaa    #1
                 clr     p_sq
                 clr     p_hid
                 clr     p_st
+                clr     p_wblk
                 clr     plr+S_DT
                 clr     plr+S_JT
                 ldaa    rs_fl
@@ -4053,10 +4087,11 @@ pri_f1:         ldx     p_car
 pri_r:          rts
 
 ; p_into: in the car's middle: in it (its art: us standing; our figure
-; under it, not taken off: the car drawn anew covers it)
+; taken off where it was drawn: a jump in may have left some of it
+; outside the shaft; inside, its lines put back are the car's)
 p_into:         clr     p_mode
                 clr     p_st
-                clr     plr+S_OK
+                clr     plr+S_DT
                 jsr     p_rider
                 ldx     p_car
                 ldaa    12,x            ; (its pause afresh: then on its
@@ -4336,7 +4371,11 @@ md_r:           rts
 ; then on its own the way it was going (as it would empty: pausing at
 ; each floor, turning at its ends), us riding
 car_ctl:        jsr     car0_at
-                ldab    joy
+                ldab    joy             ; (W or Z with A or S: not steering,
+                bitb    #J_LEFT|J_RIGHT ; ... a jump out, or nothing)
+                beq     ct_s0
+                clrb
+ct_s0:
                 bitb    #J_UP|J_DOWN    ; (steered: no more waiting)
                 beq     ct_f0
                 clr     c0_wait

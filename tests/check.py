@@ -285,9 +285,19 @@ def t_moves():
               f'poke:{plr+2:04X},50', f'poke:{at("vt")},{364:04X}', f'poke:{at("vt_to")},{364:04X}'], {0: 0x08}, 40,
               [('plr', 4)])
     wide = max(u[0][2] for u in t) >= 104
-    ok = up and across and went_in and done and jumped_after and roof and touched and wide
+    t = trace(['type:2'] + nofoes(), {0: 0x09, 3: 0x00}, 30, [('plr', 16), ('p_mode', 1)])   # (W+S in the car)
+    jump_out = t[-1][1][0] == 1 and t[-1][0][2] >= 88 and any(u[0][8] for u in t)
+    t = trace(['type:2'] + nofoes(), {0: 0x04, 24: 0x00, 26: 0x09, 28: 0x00}, 60, [('p_mode', 1)])
+    jump_in = t[20][0][0] == 1 and t[-1][0][0] == 0
+    t = trace(['type:2'] + nofoes(), {0: 0x04, 20: 0x00, 30: 0x02, 32: 0x00, 40: 0x04, 42: 0x00, 50: 0x01, 52: 0x00,
+              60: 0x01, 62: 0x00}, 66, [('plr', 16)])
+    sticky = (all(t[k][0][9] for k in range(33, 50)) and t[45][0][2] == t[33][0][2] and not t[53][0][9]
+              and not any(t[k][0][8] for k in range(50, 60)) and t[64][0][8] > 0)
+    ok = (up and across and went_in and done and jumped_after and roof and touched and wide and jump_out and jump_in
+          and sticky)
     check('moves', ok, f'jump: up {up}, across {across}; red door: in {went_in}, done {done}, a jump after {jumped_after}; '
-          f'onto a roof {roof}; an enemy walking into us: dead {touched}; past the doors to the wall {wide}')
+          f'onto a roof {roof}; an enemy walking into us: dead {touched}; past the doors to the wall {wide}; '
+          f'a jump out of the car {jump_out}, into it {jump_in}; crouching sticks (Z, A turns only, W up, W a jump) {sticky}')
 
 def t_death():
     """dead and back: a fall from floor 2 (back on floor 2, at the shaft's

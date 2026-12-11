@@ -20,12 +20,13 @@ walking, ducking, jumping and shooting; and you.
 
 **Controls** (the joystick, or W A S Z and SPACE):
 
-- In an elevator: W/Z ride it up and down (left alone, it carries on
-  its way after a pause); A/S face that way and, at a floor, step out;
-  SPACE shoots (standing only).
-- On a floor: A/S walk, Z crouches (with A/S: turn), W jumps (with
-  A/S: that way), SPACE shoots, standing or crouched. Walk into an
-  elevator stopped at your floor to get in.
+- In an elevator: W/Z alone ride it up and down (left alone, it carries
+  on its way after a pause); A/S face that way and, at a floor, step
+  out; W with A/S jumps out that way; SPACE shoots (standing only).
+- On a floor: A/S walk, W jumps (with A/S: that way), SPACE shoots.
+  Z crouches and you stay down: A/S only turn you, SPACE shoots low; W
+  stands you up (W again: a jump). Walk or jump into an elevator
+  stopped at your floor to get in (a long jump goes right through it).
 - An empty shaft (its elevator above you) can be jumped across, from
   close to its edge; a short jump, or walking off the edge, is a fall.
   With the elevator below you, its cable is in the way: a jump into it
