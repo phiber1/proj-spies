@@ -3962,24 +3962,8 @@ prg_n1:         ldab    #HREC
                 bcs     prg_v
                 subd    #VIEW-SPY_H
                 bls     prg_r
-prg_v:
-prg_v2:         ldaa    rs_fl           ; (VT0 + 3 floors a view)
-                ldab    #3
-                stab    sk_l
-                clrb
-prg_v3:         suba    sk_l
-                bcs     prg_v4
-                incb
-                bra     prg_v3
-prg_v4:         ldaa    #STEP_VIEW
-                mul
-                addd    #VT0
-                std     sk_l
-                subd    #MAX_TOP
-                bls     prg_v5
-                ldd     #MAX_TOP
-                std     sk_l
-prg_v5:         ldd     sk_l
+prg_v:          ldaa    rs_fl
+                jsr     view_of
                 std     vt_to
 prg_r:          rts
 prg_foe:        ldx     sp_rec          ; (one: alive, it leaves; to come
@@ -4001,6 +3985,24 @@ pfo_f2:         jsr     rnd
                 adda    #SAFE_T
                 staa    S_WT,x
 pfo_r:          rts
+
+; view_of: A = a floor: D = its view's top (the three floors with it:
+; VT0 + a view a step, the last held at the building's bottom)
+view_of:        clrb                    ; (its view's number: floor / 3)
+vo_b1:          suba    #3
+                bcs     vo_f1
+                incb
+                bra     vo_b1
+vo_f1:          ldaa    #STEP_VIEW
+                mul
+                addd    #VT0
+                std     sk_l
+                subd    #MAX_TOP
+                bls     vo_f2
+                ldd     #MAX_TOP
+                std     sk_l
+vo_f2:          ldd     sk_l
+                rts
 
 ; c_resync: car p_car's counts from its place (steered, they're not kept
 ; between floors): the floor it left, the lines to the next, its way
@@ -4634,10 +4636,22 @@ car_init:       fdb     CAR_Y0
 ; the view still scrolls, only the way the car is moving (a car turned
 ; back before the scroll's done: the scroll turns back with it)
 view_follow:    ldaa    p_mode          ; (on a floor, or inside a door:
-                cmpa    #1              ; ... we're on the view)
-                beq     vf_no
-                cmpa    #3
-                bne     vf_go
+                cmpa    #1              ; ... the view it's going to has us,
+                beq     vf_fl           ; ... from our jump's top to our
+                cmpa    #3              ; ... feet; else our floor's, its
+                bne     vf_go           ; ... three with it: stepped out as
+vf_fl:          ldd     plr+S_ROW       ; ... it scrolled, it could leave us
+                subd    #JUMP_H         ; ... half off it)
+                subd    vt_to
+                bcs     vf_fv
+                ldd     plr+S_ROW
+                addd    #SPY_H
+                subd    vt_to
+                subd    #VIEW
+                bls     vf_no
+vf_fv:          ldaa    p_fl
+                jsr     view_of
+                std     vt_to
 vf_no:          rts
 vf_go:
                 ldx     p_car           ; (followed: the car, from its top
