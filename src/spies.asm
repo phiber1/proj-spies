@@ -3716,7 +3716,7 @@ tc_r:           rts
 ; in (gone: its door's thud), it drives off left (its engine), off the
 ; screen; then BUILDING n CLEARED / MISSION ACCOMPLISHED! (a fanfare),
 ; a while (or SPACE); then the next building
-VAN_X0          equ     68              ; (the van's x, waiting: its right
+VAN_X0          equ     62              ; (the van's x, waiting: its right
 VAN_ROW         equ     HB_STREET+ST_ROWS+44-2*VAN_H   ; ... end by the right
                                         ; ... shaft; its rows on the garage
                                         ; ... floor)
@@ -3760,7 +3760,7 @@ psc_2:          cmpa    #2              ; (2: to the van)
                 adda    #7
                 staa    plr+S_POSE
                 ldaa    plr+S_X
-                cmpa    #VAN_X0+32
+                cmpa    #VAN_X0+VAN_PX
                 bne     psc_r
                 ldaa    #1              ; (in: gone, the door shut)
                 staa    p_hid
@@ -3785,7 +3785,7 @@ psc_4:          cmpa    #4              ; (4: away, left, off the screen)
                 ldaa    van_x
                 suba    #2
                 staa    van_x
-                cmpa    #-38
+                cmpa    #-(VAN_PX+4)
                 bne     psc_r
                 inc     sc_ph           ; (gone: the news)
                 ldaa    #120
@@ -3934,7 +3934,7 @@ van_draw:       tst     g_open
                 subd    #VIEW
                 bcc     vd_r            ; (below the view)
                 ldaa    van_x
-                cmpa    #-36            ; (gone left)
+                cmpa    #-(VAN_PX+4)    ; (gone left)
                 ble     vd_r
                 tst     scr
                 bne     vd_go
@@ -3952,8 +3952,8 @@ vd_mv:          ldaa    van_ox          ; (moved: its old last byte left?)
                 asra
                 cmpa    vd_b
                 beq     vd_go
-                ldaa    vd_b            ; (old byte + 8: black)
-                adda    #8
+                ldaa    vd_b            ; (old last byte: black)
+                adda    #VAN_B-1
                 staa    vd_b
                 bmi     vd_go
                 cmpa    #ROW_BYTES
@@ -3968,10 +3968,10 @@ vd_go:          ldaa    van_x           ; (its art: shift 0 or 2)
                 ldab    van_x
                 andb    #2
                 beq     vd_f1
-                ldx     #van_art+VAN_H*9
+                ldx     #van_art+VAN_H*VAN_B
 vd_f1:          stx     vd_a
                 clr     vd_r0           ; (each art row, two lines)
-vd_b1:          ldaa    van_x           ; (its 9 bytes: on the screen's)
+vd_b1:          ldaa    van_x           ; (its bytes: on the screen's)
                 asra
                 asra
                 staa    vd_b
@@ -3989,10 +3989,10 @@ vd_b2:          ldaa    vd_b
 vd_n2:          inc     vd_b
                 inc     vd_k
                 ldaa    vd_k
-                cmpa    #9
+                cmpa    #VAN_B
                 bne     vd_b2
                 ldx     vd_a
-                ldab    #9
+                ldab    #VAN_B
                 abx
                 stx     vd_a
                 inc     vd_r0
@@ -6238,6 +6238,9 @@ s_title:        fcc     "HI-RISE SPIES"
                 endif
                 if      (BSS_USED>BSS_END)||(LOW_USED>LOW_END)
                 error   "variables past their areas"
+                endif
+                if      VAN_X0<>104-2-VAN_PX
+                error   "VAN_X0: the van's right end by the right shaft (104-2-VAN_PX)"
                 endif
                 if      (NFLOORS<>12)||(NSLOT<>12)
                 error   "g_used, fl_red, hb_slots: sized for 12 floors, a slot each"

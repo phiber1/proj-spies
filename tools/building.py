@@ -254,31 +254,39 @@ DIE = {                 # our death: flung (arms up, head back), then slumped
 }
 DIE_POSES = ("flung", "slump")
 VAN = [                 # the getaway van, facing left (it drives off that
-    "......WWWWWWWWWWWWWWWWWWWWWWWW..",   # ... way): 32 pixels, rows doubled
-    "....WWBBBBBWWWWWWWWWWWWWWWWWWWW.",
-    "...WWBBBBBBWWWWWWWWWWWWWWWWWWWW.",
-    "..WWWBBBBBBWWWWOOOOOOOOOOOOWWWWW",
-    ".WWWWWWWWWWWWWWOOOOOOOOOOOOWWWWW",
-    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-    "OWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-    "WWW....WWWWWWWWWWWWWWWWWW....WWW",
-    "..BBBB..................BBBB....",
-    "...BB....................BB.....",
+    "........WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..",   # ... way): 40 pixels, rows
+    "......WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.",   # ... doubled (36 lines:
+    ".....WWBBBBBBWWBBBBBWWBBBBBWWWWWWWWWWWW.",   # ... taller than us)
+    "....WWBBBBBBBWWBBBBBWWBBBBBWWWWWWWWWWWW.",
+    "...WWBBBBBBBBWWBBBBBWWBBBBBWWWWWWWWWWWWW",
+    "..WWBBBBBBBBBWWBBBBBWWBBBBBWWWWWWWWWWWWW",
+    ".WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWOOOOOOOOOOOOOOOOOOOOOOOOOOWWWWWWW",
+    "WWWWWWWOOOOOOOOOOOOOOOOOOOOOOOOOOWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "OWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWW......WWWWWWWWWWWWWWWWWWWW......WWWW",
+    "WWW..BBBB..WWWWWWWWWWWWWWWWWW..BBBB..WWW",
+    "....BBBBBB....................BBBBBB....",
+    "....BBBBBB....................BBBBBB....",
+    ".....BBBB......................BBBB.....",
 ]
-assert all(len(r) == 32 for r in VAN)
+assert all(len(r) == 40 for r in VAN)
 
 
 def van_art():
-    """the van at a pixel shift of 0 and 2: each row 9 bytes (36 pixels;
+    """the van at a pixel shift of 0 and 2: each row 11 bytes (44 pixels;
     the background black, so no mask)"""
     col = {".": K, "B": B, "O": O, "W": W}
     out = []
     for sh in (0, 2):
         for row in VAN:
-            px = [K] * 36
+            px = [K] * 44
             for i, ch in enumerate(row):
                 px[sh + i] = col[ch]
-            out.append(bytes(int("".join(f"{c:02b}" for c in px[b * 4:b * 4 + 4]), 2) for b in range(9)))
+            out.append(bytes(int("".join(f"{c:02b}" for c in px[b * 4:b * 4 + 4]), 2) for b in range(11)))
     return out
 assert all(len(r) == 16 and all(len(x) == 8 for x in r)       # (16 rows of 8 pixels each)
            for a in (ENEMY, DIE) for r in a.values())
@@ -415,7 +423,9 @@ def main():
         print(f"{name}:")
         for r in car(True, pose)[r0:r0 + 2 * len(SPY):2]:
             print("                fcb     " + ",".join(f"${v:02X}" for v in r))
-    print(f"VAN_H           equ     {len(VAN)}  ; (the van: its rows (two lines each), 9 bytes a row,")
+    print(f"VAN_H           equ     {len(VAN)}  ; (the van: its rows (two lines each), its")
+    print(f"VAN_PX          equ     {len(VAN[0])}  ; ... pixels across, bytes a row,")
+    print(f"VAN_B           equ     11")
     print("van_art:                         ; ... at a shift of 0, then 2)")
     for r in van_art():
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
