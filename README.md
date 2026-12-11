@@ -41,8 +41,9 @@ walking, ducking, jumping and shooting; and you.
 
 - The red doors: stand over one's knob and press W (no jump): the door
   opens and you go in, out of harm's way; two seconds later (or at once,
-  with Z) you come back out and the door is blue, done. All of them are needed (the level's
-  end is to come). Blue doors can't be entered.
+  with Z) you come back out and the door is blue, done. All of them are
+  needed; then find your way out (the building has its secrets). Blue
+  doors can't be entered.
 - Enemies shoot, jump and crouch only when you're on their floor; else
   they patrol. Shoot one and, a few moments later, another may come
   out of a blue door there.
