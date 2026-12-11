@@ -196,6 +196,7 @@ p_snap          rmb     1               ; our x snapped (a fall's start): our
 p_sq            rmb     1               ; on a car's roof: scrunched
 p_wblk          rmb     1               ; W pressed to stand up (or jump out
                                         ; ... of a car): no jump till let go
+p_dic           rmb     1               ; dead in a car: our figure in it
 p_dk            rmb     1               ; dead: how (0 a fall, 1 shot or
 rs_fl           rmb     1               ; ... touched: a collapse), where
 rs_x            rmb     1               ; ... we come back: floor, x
@@ -3838,6 +3839,22 @@ pdi_f1:         ldaa    #2
                 clr     plr+S_DT
                 ldaa    #$FE            ; (drawn anew: its death's art)
                 staa    plr+S_OP
+                clr     p_dic           ; (in a car: the car empty, our
+                tst     p_mode          ; ... figure drawn in it, over its
+                bne     pdi_f2          ; ... inside: on a floor, as it
+                inc     p_dic           ; ... were, the car staying)
+                ldaa    #1
+                staa    p_mode
+                ldaa    rs_fl           ; (our floor: the one we'll be back
+                staa    p_fl            ; ... on, near it)
+                ldx     p_car
+                clr     13,x
+                inc     c0_force
+                ldd     0,x
+                addd    #CAR_H-2-32
+                std     plr+S_ROW
+                clr     plr+S_OK
+pdi_f2:
                 ldx     #s_die          ; (the jingle)
                 ldaa    #10
                 jsr     snd_play
@@ -3857,22 +3874,10 @@ s_die:          fcb     4, SND_TONE
                 fcb     0
 
 ; p_dying: dead, the wait: flung, then slumped (die_art; player_draw
-; draws it), lying there; in a car the rider blinks; then back
+; draws it), lying there (in a car too); then back
 p_dying:        dec     p_dtime
-                bne     pdy_f1
+                bne     pdy_r
                 jmp     p_regen
-pdy_f1:         tst     p_mode          ; (in a car: the rider blinks, off 4
-                bne     pdy_r           ; ... updates, on 4)
-                ldx     p_car
-                ldaa    p_dtime
-                ldab    #1
-                anda    #4
-                beq     pdy_b1
-                clrb
-pdy_b1:         cmpb    13,x
-                beq     pdy_r
-                stab    13,x
-                inc     c0_force
 pdy_r:          rts
 
 ; rs_calc: where we'd come back if dead now: the nearest floor, on our
@@ -3948,10 +3953,9 @@ rsc_r:          rts
 ; gone), our floor's gone a while (SAFE_T at least: out of doors again,
 ; maybe, after); standing; the car we were in empty (its counts set
 ; from its place: it goes on)
-p_regen:        tst     p_mode          ; (a car we were in: empty)
-                bne     prg_f1
-                ldx     p_car
-                clr     13,x
+p_regen:        tst     p_dic           ; (a car we died in: it goes on,
+                beq     prg_f1          ; ... empty)
+                clr     p_dic
                 jsr     c_resync
 prg_f1:         ldaa    #1
                 staa    p_mode
@@ -4230,7 +4234,11 @@ pd_fb:          ldx     p_car
                 bmi     pd_f0
 pd_cab:         ldaa    #2
                 staa    sp_incar
-pd_f0:          ldaa    #1              ; (us: the lines we leave, as the
+pd_f0:          tst     p_dic           ; (dead in a car: its inside behind
+                beq     pd_f0b          ; ... us)
+                ldaa    #1
+                staa    sp_incar
+pd_f0b:          ldaa    #1              ; (us: the lines we leave, as the
                 staa    sp_us           ; ... shaft is)
                 bsr     pd_us
                 clr     sp_us
