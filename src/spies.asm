@@ -195,6 +195,7 @@ p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
 sp_cool         rmb     1               ; updates till another enemy may come
+us_shots        rmb     1               ; spies_move: any of our shots flying
 d_rcr           rmb     1               ; ... our shot this near: a crouch
 d_rjp           rmb     1               ; ... under it, a jump over it
 p_ref           rmb     2               ; spies_move: our row (the rider's in
@@ -1426,7 +1427,20 @@ AIM_HOLD        equ     10              ; (updates it stays after it fires)
 spies_move:     tst     sp_cool         ; (one out lately: none other yet)
                 beq     smv_c0
                 dec     sp_cool
-smv_c0:         jsr     sp_range        ; (only those near the view)
+smv_c0:         clr     us_shots        ; (any of our shots flying?)
+                ldx     #shots
+smv_c1:         tst     H_ON,x
+                beq     smv_c2
+                ldaa    H_OWN,x
+                cmpa    #$FF
+                bne     smv_c2
+                inc     us_shots
+                bra     smv_c3
+smv_c2:         ldab    #HREC
+                abx
+                cpx     #shots+NPOOL*HREC
+                bne     smv_c1
+smv_c3:         jsr     sp_range        ; (only those near the view)
                 ldd     #$4000          ; (our row: an enemy on our floor
                 ldab    p_mode          ; ... is within half a floor of it;
                 cmpb    #3              ; ... in a car, the rider's; inside
@@ -1606,9 +1620,11 @@ smv_r:          jmp     shots_move
 ; at it, just near enough (a chest shot: d_rcr pixels, a low one:
 ; d_rjp): once a shot, by the level's chance (d_jump), it crouches under
 ; it or jumps over it.  Carry set if it did
-sm_dodge:       tst     d_jump
+sm_dodge:       tst     d_jump          ; (the first building, or none of
+                beq     dg_nn           ; ... ours flying: no)
+                tst     us_shots
                 bne     dg_go
-                clc
+dg_nn:          clc
                 rts
 dg_go:          ldx     #shots
 dg_b1:          stx     sp_s
