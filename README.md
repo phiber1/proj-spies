@@ -52,7 +52,12 @@ Shot, touched by an enemy, scrunched or fallen, you're dead: a jingle,
 you're flung and slump, a moment; then the screen's drawn anew with the
 enemies placed anew, and you're back on the nearest floor (a fall: the
 floor you fell from), beside the center shaft on your side, and no enemy
-comes out on that floor for a few seconds. (Lives are to come.) The top floor, where you begin, has
+comes out on that floor for a few seconds. You start with two lives in
+reserve; with none left, the game's over.
+
+**Score:** 100 an enemy, 500 a red door, and a bonus for each building
+cleared (1,000 times its number, 10,000 at most). A life more at 10,000
+points, then every 5,000. The top floor, where you begin, has
 no enemies at first. Enemies fire bursts of one to three shots (three in
 flight at most, as yours).
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the

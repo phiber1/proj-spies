@@ -26,6 +26,7 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
            floor free of enemies a while
   getaway  the red doors done: the way down, the garage, the van, the
            next building
+  score    points, the bonus, an extra life, the game over and a new game
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -181,7 +182,7 @@ def t_screen():
                                 + [f'until:{at("lp_end")},1'] * 10 + [f'poke:{SYM["spies"] + 4*16 + 4:04X},FF',
                                 f'poke:{SYM["spies"] + 4*16 + 7:04X},03'], {})):
         n = 900
-        cmds = keys + [f'until:{at("lp_end")}']
+        cmds = keys + [f'until:{at("lp_end")}', f'poke:{at("lives")},63']   # (lives to spare: no game over)
         for k in range(n):
             cmds += stick(script, k) + [f'until:{at("lp_end")},1', 'mem:4200,5632', f'mem:{at("vt")},2', f'mem:{at("cars")},42',
                      f'mem:{at("spies")},384', f'mem:{at("shots")},{NPOOL*HREC}', f'mem:{at("hb_rows")},{HB_ROWS}',
@@ -359,6 +360,32 @@ def t_getaway():
     check('getaway', ok, f'the way down open (update {opened}); the getaway\'s phases {phases}; building 2 '
           f'(update {nxt}): at the top, the garage shut {ok}')
 
+def t_score():
+    """the score and the lives: a red door 500; the getaway's bonus 1,000
+    (building 1); 9,900 and a red door: past 10,000, a life more; dead with
+    none in reserve: GAME OVER, then a new game (building 1, 2 lives, 0)"""
+    def trace(keys, script, n):
+        cmds = keys + [f'until:{at("lp_end")}']
+        for k in range(n):
+            cmds += stick(script, k) + [f'until:{at("lp_end")},1'] + [f'mem:{at(a)},{m}' for a, m in
+                     (('score', 3), ('lives', 1), ('lvl', 1), ('p_mode', 1), ('sc_ph', 1))]
+        ms = mems(run(cmds))
+        return [ms[5*k:5*k+5] for k in range(n)]
+    seed = ['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'] + nofoes()
+    door = trace(seed, RED, 240)[-1][0].hex()
+    bonus = trace(['type:2'] + nofoes() + [f'poke:{at("reds_left")},00'],
+                  {0: 0x02, 308: 0x00, 312: 0x08, 346: 0x00, 560: 0x08, 576: 0x00, 580: 0x02, 610: 0x00}, 760)[-1][0].hex()
+    life = trace(seed + [f'poke:{at("score")},009900'], RED, 240)[-1][1][0]
+    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08, 268: 0x00,
+            270: 0x05, 272: 0x00}
+    t = trace(['type:2'] + nofoes() + [f'poke:{at("lives")},00'], fall, 600)
+    ov = next((k for k in range(600) if t[k][4][0] == 10), None)
+    new = next((k for k in range(ov, 600) if t[k][3][0] == 0), None) if ov else None
+    fresh = bool(new) and t[new][1][0] == 2 and t[new][2][0] == 1 and t[new][0] == b'\0\0\0'
+    ok = door == '000500' and bonus == '001000' and life == 3 and fresh
+    check('score', ok, f'a red door: {door}; the bonus: {bonus}; past 10,000: {life} lives; game over, then a new '
+          f'game {fresh}')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -403,6 +430,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_death, t_getaway, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_death, t_getaway, t_score, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

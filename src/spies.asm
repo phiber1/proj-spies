@@ -274,8 +274,11 @@ h_rec           rmb     2               ; shots_hit: the shot
 fb_x            rmb     1               ; a figure's box: its x, its rows
 fb_top          rmb     2
 fb_bot          rmb     2
-hits            rmb     1               ; hits on us (BCD; for now: shown),
-hits_d          rmb     1               ; ... changed
+score           rmb     3               ; the score (BCD, 6 digits), the next
+next_l          rmb     3               ; ... extra life's, lives in reserve,
+lives           rmb     1               ; ... the bar to show them anew,
+st_d            rmb     1               ; ... the building's bonus (BCD)
+bonus           rmb     3
 spf             rmb     1               ; enemies a floor (0-2)
 tick            rmb     1               ; updates (for taking turns)
 sp_rec          rmb     2               ; spy_draw: the record,
@@ -413,9 +416,7 @@ start:          sei
                 jsr     us_mirror       ; (our poses facing left: made, after
                                         ; ... the random placings: their
                                         ; ... times as before)
-                clr     hits
-                ldaa    #1
-                staa    hits_d
+                jsr     new_game0       ; (the score, the lives)
                 ldaa    #TXT_WHITE
                 staa    txt_col
                 ldx     #TXT_AT(5,0)
@@ -489,6 +490,7 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jsr     spies_draw
                 jsr     player_draw
                 jsr     van_draw        ; (the garage's van, in view)
+                jsr     bar_show        ; (the score, the lives: changed)
                 PROF    $FC
                 inc     sh_new
                 jsr     shots_draw
@@ -1943,9 +1945,11 @@ sht_b2:         stx     sp_rec
                 jsr     fig_box
                 jsr     box_hit
                 bcc     sht_n2
-                ldx     sp_rec          ; (hit: gone; the shot too; in a
-                ldaa    #$FF            ; ... while, maybe another out of a
-                staa    S_POSE,x        ; ... door there)
+                ldx     #p100           ; (hit: 100; gone; the shot too; in
+                jsr     add_pts         ; ... a while, maybe another out of a
+                ldx     sp_rec          ; ... door there)
+                ldaa    #$FF
+                staa    S_POSE,x
                 jsr     rnd
                 ldx     sp_rec
                 andb    #127
@@ -2051,23 +2055,95 @@ box_hit:        ldx     h_rec
 bh_no:          clc
                 rts
 
-; hits_show: the hits on us in the bar, when they've changed
-hits_show:      tst     hits_d
-                beq     hs_r
-                clr     hits_d
+; bar_show: the score and the lives in reserve in the bar, when they've
+; changed
+bar_show:       tst     st_d
+                beq     bs_r
+                clr     st_d
                 ldaa    #TXT_WHITE
                 staa    txt_col
-                ldx     #TXT_AT(5,20)
-                ldd     #s_hits
-                jsr     txt_str
-                ldx     #TXT_AT(5,25)
-                ldaa    #1
+                ldx     #TXT_AT(5,15)
+                ldaa    #3
                 staa    tx_n
-                ldd     #hits
+                ldd     #score
                 jsr     txt_bcd
-hs_r:           rts
-s_hits:         fcc     "HITS"
+                ldx     #TXT_AT(5,24)
+                ldd     #s_lives
+                jsr     txt_str
+                ldaa    lives
+                cmpa    #9
+                bls     bs_f1
+                ldaa    #9
+bs_f1:          adda    #'0'
+                jmp     txt_char
+bs_r:           rts
+s_lives:        fcc     "LIVES "
                 fcb     0
+
+; add_pts: X = points (3 BCD bytes): on the score; past the next extra
+; life's (10,000, then every 5,000): a life more, with a chime
+add_pts:        ldaa    score+2
+                adda    2,x
+                daa
+                staa    score+2
+                ldaa    score+1
+                adca    1,x
+                daa
+                staa    score+1
+                ldaa    score
+                adca    0,x
+                daa
+                staa    score
+                inc     st_d
+                ldaa    score           ; (past the next life's?)
+                cmpa    next_l
+                bhi     ap_life
+                bcs     ap_r
+                ldaa    score+1
+                cmpa    next_l+1
+                bhi     ap_life
+                bcs     ap_r
+                ldaa    score+2
+                cmpa    next_l+2
+                bcs     ap_r
+ap_life:        inc     lives
+                ldaa    next_l+1        ; (the next: 5,000 on)
+                adda    #$50
+                daa
+                staa    next_l+1
+                ldaa    next_l
+                adca    #0
+                daa
+                staa    next_l
+                ldx     #s_life
+                ldaa    #7
+                jmp     snd_play
+ap_r:           rts
+p100:           fcb     $00,$01,$00
+p500:           fcb     $00,$05,$00
+s_life:         fcb     3, SND_TONE
+                fdb     679, 0
+                fcb     3, SND_TONE
+                fdb     571, 0
+                fcb     3, SND_TONE
+                fdb     453, 0
+                fcb     6, SND_TONE
+                fdb     340, 0
+                fcb     0
+
+; new_game0: a game's start: the score 0, the next life at 10,000, two
+; lives in reserve
+new_game0:      clr     score
+                clr     score+1
+                clr     score+2
+                ldd     #$0100
+                std     next_l
+                clr     next_l+2
+                ldaa    #2
+                staa    lives
+                ldaa    #1
+                staa    st_d
+                rts
 
 ; shots_move: each shot its way by the level's speed (d_spd, 8.8);
 ; past its range (the building's sides): gone
@@ -3362,7 +3438,13 @@ pin_out:        clr     p_hid           ; (out: the door open, us in front)
                 staa    p_ph
                 jsr     p_stand
                 jmp     pm_end
-pin_done:       ldaa    #TXT_BLUE       ; (shut, blue: done)
+pin_done:       ldx     #p500           ; (done: 500)
+                jsr     add_pts
+                ldaa    p_dfl
+                staa    ds_f
+                ldaa    p_door
+                staa    ds_d
+                ldaa    #TXT_BLUE       ; (shut, blue: done)
                 staa    ds_c
                 jsr     door_set
                 jsr     d_bit
@@ -3795,13 +3877,50 @@ psc_4:          cmpa    #4              ; (4: away, left, off the screen)
                 ldaa    #9
                 jsr     snd_play
                 jmp     pm_end
-psc_5:          dec     sc_t            ; (5: the news a while, or SPACE)
+psc_5:          cmpa    #10             ; (10: the game over)
+                beq     psc_ov
+                dec     sc_t            ; (5: the news a while, or SPACE)
                 beq     psc_new
                 tst     pm_fire
                 bne     psc_new
                 jmp     pm_end
 psc_new:        jsr     new_bld
                 jmp     pm_end
+psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
+                beq     psc_ng          ; ... a new game)
+                tst     pm_fire
+                bne     psc_ng
+                jmp     pm_end
+psc_ng:         jsr     new_game0
+                clr     lvl
+                jsr     new_bld
+                jmp     pm_end
+
+; g_over: dead with no life in reserve: GAME OVER, big, mid-view (a
+; sad sound), a while, then a new game
+g_over:         ldaa    #4
+                staa    p_mode
+                ldaa    #10
+                staa    sc_ph
+                ldaa    #150
+                staa    sc_t
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldx     #TXT_AT(BAR+66,11)
+                ldd     #s_over
+                jsr     txt_str2
+                ldx     #s_gover
+                ldaa    #9
+                jmp     snd_play
+s_gover:        fcb     8, SND_TONE
+                fdb     1356, 0
+                fcb     8, SND_TONE
+                fdb     1520, 0
+                fcb     8, SND_TONE
+                fdb     1708, 0
+                fcb     20, SND_TONE
+                fdb     2283, 30
+                fcb     0
 
 ; sc_news: BUILDING n CLEARED / MISSION ACCOMPLISHED!, big, mid-view
 sc_news:        ldx     #s_bld          ; ("BUILDING ", n, " CLEARED")
@@ -3834,6 +3953,46 @@ snw_f2:         pula
                 jsr     txt_str2
                 ldx     #TXT_AT(BAR+76,5)
                 ldd     #s_done
+                jsr     txt_str2
+                clr     bonus           ; (the bonus: 1,000 a building, the
+                clr     bonus+2         ; ... tenth on 10,000)
+                ldaa    lvl
+                cmpa    #10
+                bcs     snw_b0
+                ldaa    #$01
+                staa    bonus
+                clr     bonus+1
+                bra     snw_b9
+snw_b0:         asla
+                asla
+                asla
+                asla
+                staa    bonus+1
+snw_b9:         ldx     #bonus
+                jsr     add_pts
+                ldx     #TXT_AT(BAR+96,10)
+                ldd     #s_bonus
+                jsr     txt_str2
+                tst     bonus
+                beq     snw_b8
+                ldd     #s_10k
+                jmp     txt_str2
+snw_b8:         pshx                    ; (its 4 digits: n000)
+                ldx     #s_bld
+                ldaa    bonus+1
+                lsra
+                lsra
+                lsra
+                lsra
+                adda    #'0'
+                staa    0,x
+                ldaa    #'0'
+                staa    1,x
+                staa    2,x
+                staa    3,x
+                clr     4,x
+                pulx
+                ldd     #s_bld
                 jmp     txt_str2
 ; str_cpy: X = to, D = a string (0 ended): copied (not the 0); X past it
 str_cpy:        std     sk_l
@@ -3854,6 +4013,12 @@ s_bld1:         fcc     "BUILDING "
 s_bld2:         fcc     " CLEARED"
                 fcb     0
 s_done:         fcc     "MISSION ACCOMPLISHED!"
+                fcb     0
+s_bonus:        fcc     "BONUS "
+                fcb     0
+s_10k:          fcc     "10000"
+                fcb     0
+s_over:         fcc     "GAME OVER"
                 fcb     0
 ; the getaway's sounds: the van's door, its engine pulling away, the news
 s_door:         fcb     4, SND_NOISE
@@ -4480,7 +4645,12 @@ rsc_r:          rts
 ; gone), our floor's gone a while (SAFE_T at least: out of doors again,
 ; maybe, after); standing; the car we were in empty (its counts set
 ; from its place: it goes on)
-p_regen:        tst     p_dic           ; (a car we died in: it goes on,
+p_regen:        tst     lives           ; (none in reserve: the game's over)
+                bne     prg_l1
+                jmp     g_over
+prg_l1:         dec     lives
+                inc     st_d
+                tst     p_dic           ; (a car we died in: it goes on,
                 beq     prg_f1          ; ... empty)
                 clr     p_dic
                 jsr     c_resync
