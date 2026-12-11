@@ -24,6 +24,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
            touching us: dead
   death    dead and back: where (a fall's floor; where we stood), our
            floor free of enemies a while
+  getaway  the red doors done: the way down, the garage, the van, the
+           next building
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -338,6 +340,25 @@ def t_death():
     check('death', fell_ok and clear, f'fell from floor 2: back there at its edge {fell_ok}; touched on floor 1: back '
           f'there, no enemy on it for 3 s {clear}')
 
+def t_getaway():
+    """the red doors done (set so), down to the ground floor: the way down
+    opens; the right car to the garage: out, into the van, away; BUILDING
+    1 CLEARED; then building 2, at the top, the garage shut"""
+    n, script = 1000, {0: 0x02, 308: 0x00, 312: 0x08, 346: 0x00, 560: 0x08, 576: 0x00, 580: 0x02, 610: 0x00}
+    cmds = ['type:2'] + nofoes() + [f'poke:{at("reds_left")},00', f'until:{at("lp_end")}']
+    for k in range(n):
+        cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("g_open")},1', f'mem:{at("sc_ph")},1',
+                                    f'mem:{at("lvl")},1', f'mem:{at("p_mode")},1', f'mem:{at("vt")},2']
+    ms = mems(run(cmds))
+    t = [ms[5*k:5*k+5] for k in range(n)]
+    opened = next((k for k in range(n) if t[k][0][0]), None)
+    phases = sorted(set(u[1][0] for u in t))
+    nxt = next((k for k in range(n) if t[k][2][0] == 2), None)
+    ok = (opened is not None and phases == [0, 1, 2, 3, 4, 5] and nxt is not None and t[nxt][0][0] == 0
+          and t[nxt][3][0] == 0 and t[nxt][4][0]*256 + t[nxt][4][1] == const('HB_TOP') - 4)
+    check('getaway', ok, f'the way down open (update {opened}); the getaway\'s phases {phases}; building 2 '
+          f'(update {nxt}): at the top, the garage shut {ok}')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -382,6 +403,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_death, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_death, t_getaway, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

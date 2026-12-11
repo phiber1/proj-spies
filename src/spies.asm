@@ -205,6 +205,18 @@ p_sq            rmb     1               ; on a car's roof: scrunched
 max_top         rmb     2               ; the view's lowest top (MAX_PLAY;
                                         ; ... the way down open: MAX_TOP)
 g_open          rmb     1               ; the way down to the garage open
+sc_ph           rmb     1               ; the getaway: its phase, updates left
+sc_t            rmb     1
+van_x           rmb     1               ; the van: its x (signed), as drawn,
+van_ox          rmb     1               ; ... drawn at all
+van_ok          rmb     1
+s_bld           rmb     20              ; "BUILDING n CLEARED"
+vd_l            rmb     2               ; van_draw: its first line, a byte,
+vd_b            rmb     1               ; ... its art row, art, a byte's
+vd_r0           rmb     1               ; ... value, the byte of its row
+vd_a            rmb     2
+vd_c            rmb     1
+vd_k            rmb     1
 mr_s            rmb     2               ; us_mirror: the pose made from, made,
 mr_d            rmb     2               ; ... its source row, shift, rows
 mr_x            rmb     2               ; ... left, scratch
@@ -394,6 +406,10 @@ start:          sei
                 ldd     #MAX_PLAY       ; (the garage shut, out of view)
                 std     max_top
                 clr     g_open
+                clr     sc_ph
+                ldaa    #VAN_X0         ; (the van waiting)
+                staa    van_x
+                clr     van_ok
                 jsr     us_mirror       ; (our poses facing left: made, after
                                         ; ... the random placings: their
                                         ; ... times as before)
@@ -472,6 +488,7 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 PROF    $FB
                 jsr     spies_draw
                 jsr     player_draw
+                jsr     van_draw        ; (the garage's van, in view)
                 PROF    $FC
                 inc     sh_new
                 jsr     shots_draw
@@ -1506,7 +1523,7 @@ smv_c3:         jsr     sp_range        ; (only those near the view)
                 ldd     #$4000          ; (our row: an enemy on our floor
                 ldab    p_mode          ; ... is within half a floor of it;
                 cmpb    #3              ; ... in a car, the rider's; inside
-                beq     smv_r0          ; ... a door, none)
+                bcc     smv_r0          ; ... a door, or getting away, none)
                 ldd     plr+S_ROW
                 tst     p_mode
                 bne     smv_r0
@@ -1950,9 +1967,9 @@ sht_nx:         ldx     h_rec
                 rts
 ; us_box: our figure's box (fb_x, fb_top, fb_bot): in the car, its
 ; rider's (carry set if we're not there: never so); on a floor, ours
-us_box:         ldaa    p_mode          ; (inside a door: nowhere a shot
-                cmpa    #3              ; ... goes)
-                bne     ub_f0
+us_box:         ldaa    p_mode          ; (inside a door, or getting away:
+                cmpa    #3              ; ... nowhere a shot goes)
+                bcs     ub_f0
                 ldd     #$7000
                 std     fb_top
                 std     fb_bot
@@ -2886,11 +2903,26 @@ pm_f0:          ldaa    p_mode          ; (0 in a car, 1 on a floor, 2 on a
 pm_f0f:         cmpa    #3
                 bne     pm_f0g
                 jmp     pm_inside
-pm_f0g:         jmp     pm_floor
+pm_f0g:         cmpa    #4
+                bne     pm_f0h
+                jmp     pm_scene
+pm_f0h:         jmp     pm_floor
 pm_car:         tst     p_fall          ; in the elevator (dead: the wait)
                 beq     pmc_al
                 jmp     p_falling
 pmc_al:         jsr     car0_at
+                tst     g_open          ; (the right car at the garage, us
+                beq     pmc_a0          ; ... in it: the getaway)
+                ldx     p_car
+                cpx     #cars+2*CREC
+                bne     pmc_a0
+                tst     p_rem
+                bne     pmc_a0
+                ldaa    p_cfl
+                cmpa    #NFLOORS
+                bne     pmc_a0
+                jmp     sc_start
+pmc_a0:
                 ldab    joy             ; (facing: A, S)
                 bitb    #J_LEFT
                 beq     pmc_f1
@@ -3678,6 +3710,330 @@ tc_nx:          ldab    #SREC
                 bra     tc_b1
 tc_dead:        jmp     p_die
 tc_r:           rts
+
+; the getaway: the right car at the garage with us in it: a moment, we
+; step out (the car empty, our figure drawn), walk left to the van, get
+; in (gone: its door's thud), it drives off left (its engine), off the
+; screen; then BUILDING n CLEARED / MISSION ACCOMPLISHED! (a fanfare),
+; a while (or SPACE); then the next building
+VAN_X0          equ     68              ; (the van's x, waiting: its right
+VAN_ROW         equ     HB_STREET+ST_ROWS+44-2*VAN_H   ; ... end by the right
+                                        ; ... shaft; its rows on the garage
+                                        ; ... floor)
+sc_start:       ldaa    #4
+                staa    p_mode
+                ldaa    #1
+                staa    sc_ph
+                ldaa    #15
+                staa    sc_t
+                ldaa    #NFLOORS        ; (our figure where the rider was:
+                staa    p_fl            ; ... the car's inside behind it)
+                ldd     #HB_TOP+SPY_ROW+NFLOORS*HB_FLOOR_H
+                std     plr+S_ROW
+                ldaa    p_rx
+                staa    plr+S_X
+                ldaa    #$FF
+                staa    plr+S_DIR
+                clr     plr+S_OK
+                clr     p_hid
+                clr     plr+S_DT
+                clr     plr+S_JT
+                jsr     p_stand
+                ldx     p_car           ; (the car: empty)
+                clr     13,x
+                inc     c0_force
+                jmp     pm_end
+pm_scene:       ldaa    sc_ph
+                cmpa    #1
+                bne     psc_2
+                dec     sc_t            ; (1: a moment)
+                bne     psc_r
+                inc     sc_ph
+psc_r:          jmp     pm_end
+psc_2:          cmpa    #2              ; (2: to the van)
+                bne     psc_3
+                dec     plr+S_X
+                ldaa    plr+S_X
+                lsra
+                lsra
+                anda    #1
+                adda    #7
+                staa    plr+S_POSE
+                ldaa    plr+S_X
+                cmpa    #VAN_X0+32
+                bne     psc_r
+                ldaa    #1              ; (in: gone, the door shut)
+                staa    p_hid
+                inc     sc_ph
+                ldaa    #15
+                staa    sc_t
+                ldx     #s_door
+                ldaa    #6
+                jsr     snd_play
+                jmp     pm_end
+psc_3:          cmpa    #3              ; (3: a moment)
+                bne     psc_4
+                dec     sc_t
+                bne     psc_r
+                inc     sc_ph
+                ldx     #s_van
+                ldaa    #6
+                jsr     snd_play
+                jmp     pm_end
+psc_4:          cmpa    #4              ; (4: away, left, off the screen)
+                bne     psc_5
+                ldaa    van_x
+                suba    #2
+                staa    van_x
+                cmpa    #-38
+                bne     psc_r
+                inc     sc_ph           ; (gone: the news)
+                ldaa    #120
+                staa    sc_t
+                jsr     sc_news
+                ldx     #s_clear
+                ldaa    #9
+                jsr     snd_play
+                jmp     pm_end
+psc_5:          dec     sc_t            ; (5: the news a while, or SPACE)
+                beq     psc_new
+                tst     pm_fire
+                bne     psc_new
+                jmp     pm_end
+psc_new:        jsr     new_bld
+                jmp     pm_end
+
+; sc_news: BUILDING n CLEARED / MISSION ACCOMPLISHED!, big, mid-view
+sc_news:        ldx     #s_bld          ; ("BUILDING ", n, " CLEARED")
+                ldd     #s_bld1
+                jsr     str_cpy
+                ldaa    lvl             ; (n: its digits)
+                clrb
+snw_b1:         cmpa    #10
+                bcs     snw_f1
+                suba    #10
+                incb
+                bra     snw_b1
+snw_f1:         psha
+                tstb
+                beq     snw_f2
+                addb    #'0'
+                stab    0,x
+                inx
+snw_f2:         pula
+                adda    #'0'
+                staa    0,x
+                inx
+                ldd     #s_bld2
+                jsr     str_cpy
+                clr     0,x
+                ldaa    #TXT_WHITE
+                staa    txt_col
+                ldx     #TXT_AT(BAR+56,7)
+                ldd     #s_bld
+                jsr     txt_str2
+                ldx     #TXT_AT(BAR+76,5)
+                ldd     #s_done
+                jmp     txt_str2
+; str_cpy: X = to, D = a string (0 ended): copied (not the 0); X past it
+str_cpy:        std     sk_l
+scp_b1:         pshx
+                ldx     sk_l
+                ldaa    0,x
+                inx
+                stx     sk_l
+                pulx
+                tsta
+                beq     scp_r
+                staa    0,x
+                inx
+                bra     scp_b1
+scp_r:          rts
+s_bld1:         fcc     "BUILDING "
+                fcb     0
+s_bld2:         fcc     " CLEARED"
+                fcb     0
+s_done:         fcc     "MISSION ACCOMPLISHED!"
+                fcb     0
+; the getaway's sounds: the van's door, its engine pulling away, the news
+s_door:         fcb     4, SND_NOISE
+                fdb     3600, 0
+                fcb     0
+s_van:          fcb     36, SND_TONE
+                fdb     7000, -90
+                fcb     0
+s_clear:        fcb     5, SND_TONE
+                fdb     855, 0          ; (C5)
+                fcb     5, SND_TONE
+                fdb     679, 0          ; (E5)
+                fcb     5, SND_TONE
+                fdb     571, 0          ; (G5)
+                fcb     16, SND_TONE
+                fdb     427, 0          ; (C6)
+                fcb     0
+
+; new_bld: the next building: a level on (harder), its red doors, its
+; enemies (none on the top floor at first), the cars as they began, us
+; in the center car at the top, the garage shut, everything drawn anew
+new_bld:        inc     lvl
+                jsr     set_level
+                jsr     place_secrets
+                ldaa    #1
+                staa    si_top
+                staa    top_pend
+                jsr     spies_init
+                clr     si_top
+                ldx     #car_init       ; (the cars as they began)
+                stx     c_src
+                ldx     #cars
+                stx     c_dst
+nb_b1:          ldx     c_src
+                ldaa    0,x
+                inx
+                stx     c_src
+                ldx     c_dst
+                staa    0,x
+                inx
+                stx     c_dst
+                cpx     #cars+NCAR*CREC
+                bne     nb_b1
+                jsr     player_init
+                clr     g_open          ; (the garage shut again)
+                ldx     #hb_rows+HB_STREET
+                ldab    #ST_ROWS
+                ldaa    #PAT_ST_SHUT
+nb_b2:          staa    0,x
+                inx
+                decb
+                bne     nb_b2
+                ldd     #MAX_PLAY
+                std     max_top
+                clr     sc_ph
+                ldaa    #VAN_X0
+                staa    van_x
+                clr     van_ok
+                clr     p_hid
+                clr     safe_t
+                clr     sp_cool
+                ldd     #VT0
+                std     vt
+                std     vt_to
+                ldaa    #1
+                staa    first
+                rts
+
+; van_draw: the van, in the garage, in view (the way down open): drawn
+; anew after a scroll, a move, or the first time; the column it leaves
+; (moving left) given the garage back (black); off the screen's left
+; edge: clipped
+van_draw:       tst     g_open
+                beq     vd_r
+                ldd     #VAN_ROW        ; (its first line on the view)
+                subd    vt
+                std     vd_l
+                subd    #VIEW
+                bcc     vd_r            ; (below the view)
+                ldaa    van_x
+                cmpa    #-36            ; (gone left)
+                ble     vd_r
+                tst     scr
+                bne     vd_go
+                tst     van_ok
+                beq     vd_go
+                cmpa    van_ox
+                bne     vd_mv
+vd_r:           rts
+vd_mv:          ldaa    van_ox          ; (moved: its old last byte left?)
+                asra
+                asra
+                staa    vd_b
+                ldaa    van_x
+                asra
+                asra
+                cmpa    vd_b
+                beq     vd_go
+                ldaa    vd_b            ; (old byte + 8: black)
+                adda    #8
+                staa    vd_b
+                bmi     vd_go
+                cmpa    #ROW_BYTES
+                bcc     vd_go
+                clr     vd_c
+                bsr     vd_lines
+vd_go:          ldaa    van_x           ; (its art: shift 0 or 2)
+                staa    van_ox
+                ldaa    #1
+                staa    van_ok
+                ldx     #van_art
+                ldab    van_x
+                andb    #2
+                beq     vd_f1
+                ldx     #van_art+VAN_H*9
+vd_f1:          stx     vd_a
+                clr     vd_r0           ; (each art row, two lines)
+vd_b1:          ldaa    van_x           ; (its 9 bytes: on the screen's)
+                asra
+                asra
+                staa    vd_b
+                clr     vd_k
+vd_b2:          ldaa    vd_b
+                bmi     vd_n2
+                cmpa    #ROW_BYTES
+                bcc     vd_n2
+                ldx     vd_a
+                ldab    vd_k
+                abx
+                ldaa    0,x
+                staa    vd_c
+                bsr     vd_two
+vd_n2:          inc     vd_b
+                inc     vd_k
+                ldaa    vd_k
+                cmpa    #9
+                bne     vd_b2
+                ldx     vd_a
+                ldab    #9
+                abx
+                stx     vd_a
+                inc     vd_r0
+                ldaa    vd_r0
+                cmpa    #VAN_H
+                bne     vd_b1
+                rts
+; vd_lines: byte vd_b of every van line: vd_c (each art row's two lines)
+vd_lines:       clr     vd_r0
+vdl_b1:         bsr     vd_two
+                inc     vd_r0
+                ldaa    vd_r0
+                cmpa    #VAN_H
+                bne     vdl_b1
+                rts
+; vd_two: byte vd_b of art row vd_r0's two lines (on the view): vd_c
+vd_two:         ldab    vd_r0
+                aslb
+                clra
+                addd    vd_l
+                bsr     vd_one
+                ldab    vd_r0
+                aslb
+                incb
+                clra
+                addd    vd_l
+vd_one:         tsta                    ; (D: a line: on the view?)
+                bmi     vdo_r
+                subd    #VIEW
+                bcc     vdo_r
+                addd    #VIEW+BAR
+                ldaa    #ROW_BYTES
+                mul
+                addd    #SCREEN
+                addb    vd_b
+                adca    #0
+                std     sk_l
+                ldx     sk_l
+                ldaa    vd_c
+                staa    0,x
+vdo_r:          rts
 
 ; g_check: every red door done and us on the ground floor (our row, a
 ; rider's in a car, within half a floor of its): the way down opens,
@@ -4798,9 +5154,12 @@ cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
                 bne     cmv_f1a         ; ... in or out: it stays)
                 clr     c0_wait         ; (we've stepped out: no more waiting)
                 tst     p_fall          ; (us falling, or fallen, or
-                bne     cmv_f2          ; ... scrunched on its roof: it
-                tst     p_sq            ; ... stays)
+                bne     cmv_f2          ; ... scrunched on its roof, or
+                tst     p_sq            ; ... getting away: it stays)
                 bne     cmv_f2
+                ldaa    p_mode
+                cmpa    #4
+                beq     cmv_f2
                 ldaa    p_mode          ; (us on its roof: on its way)
                 cmpa    #2
                 beq     cmv_f1a
@@ -4889,7 +5248,11 @@ car_init:       fdb     CAR_Y0
 ; car out of the view it's going to (vt_to), that way, a view on.  While
 ; the view still scrolls, only the way the car is moving (a car turned
 ; back before the scroll's done: the scroll turns back with it)
-view_follow:    ldaa    p_mode          ; (on a floor, or inside a door:
+view_follow:    ldaa    p_mode          ; (getting away: as it is; on a
+                cmpa    #4              ; ... floor, or inside a door:
+                bne     vf_m4
+                rts
+vf_m4:
                 cmpa    #1              ; ... the view it's going to has us,
                 beq     vf_fl           ; ... from our jump's top to our
                 cmpa    #3              ; ... feet; else our floor's, its
