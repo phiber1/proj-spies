@@ -9,7 +9,7 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
            with the car), a side elevator ridden, a jump across an empty shaft,
            falls down it (short, and the cable in the way),
            a ride on a car's roof, a walk off the edge, a red door
-           entered (the seed set: one on the top floor), an enemy shot
+           entered (the seed set: one on floor 4), an enemy shot
            and another out of a door
   cars     no elevator car cut by the scroll's lines: each car whole, as
            drawn, just before the cars are drawn again (the beam would
@@ -145,7 +145,7 @@ def t_screen():
                                ('scrunched on a roof at the top', ['type:2'], SCRUNCH),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR),
                                ('into a red door and out', ['type:2', f'until:{at("place_secrets")}',
-                                f'poke:{at("seed")},0001'], {0: 0x08, 28: 0x00, 33: 0x01, 35: 0x00}),
+                                f'poke:{at("seed")},0001'], {0: 0x02, 112: 0x00, 114: 0x08, 129: 0x00, 134: 0x01, 136: 0x00}),
                                ('an enemy shot, another out of a door', ['type:2', f'until:{at("lp_end")}']
                                 + [f'until:{at("lp_end")},1'] * 10 + [f'poke:{SYM["spies"] + 4*16 + 4:04X},FF',
                                 f'poke:{SYM["spies"] + 4*16 + 7:04X},03'], {})):
@@ -249,18 +249,19 @@ def t_secrets():
         ms = mems(run(keys + ['frames:10', f'mem:{rows_sym},{HB_ROWS}', f'mem:{slots_sym},768']))
         rows, slots = ms[0], ms[1]
         P = PATS + [slots[i*32:i*32+32] for i in range(24)]
-        groups = []
+        groups, narrow = [], 0
         for f in range(12):
             p = P[rows[32 + f*56 + 20]]
             px = [(p[x//4] >> (2*(3 - x % 4))) & 3 for x in range(128)]
             for side, (a, b) in enumerate(((0, 56), (72, 128))):
                 n = sum(1 for x in range(a, b) if px[x] == 2) // 8
                 if n: groups.append(n)
+                if n and f < 4: narrow += 1
         want = min(4 + level, 10)
-        good = sum(groups) == want and all(g == 1 for g in groups)
+        good = sum(groups) == want and all(g == 1 for g in groups) and not narrow
         ok = ok and good
         detail.append(f'{sum(groups)}' + ('' if good else '!'))
-    check('secrets', ok, 'levels 1-6: ' + ', '.join(detail) + ' secret doors (5-10, one a group at most)')
+    check('secrets', ok, 'levels 1-6: ' + ', '.join(detail) + ' secret doors (5-10, one a group at most, none on floors 0-3)')
 
 def t_cost():
     out = run(['type:2', 'mpjoy:0,02', 'frames:1600', 'mpjoy:0,01', 'frames:1600', 'mpjoy:0,00', 'frames:800'])

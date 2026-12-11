@@ -589,11 +589,14 @@ ps_b0:          stx     ps_f            ; ... its door rows on them; no red)
                 abx
                 cpx     #hb_floor+NFLOORS*8
                 bne     ps_b0
-                ldx     #g_used         ; (nothing chosen: distances far)
-ps_b1:          clr     0,x
-                ldaa    #$FF
-                staa    24,x
-                inx
+                ldx     #g_used         ; (nothing chosen: distances far;
+ps_b1:          clr     0,x             ; ... the narrow floors' groups out
+                ldaa    #$FF            ; ... of it: no red doors till the
+                staa    24,x            ; ... building's wide)
+                cpx     #g_used+2*RED_F
+                bcc     ps_b1b
+                inc     0,x
+ps_b1b:         inx
                 cpx     #g_used+24
                 bne     ps_b1
                 ldaa    lvl             ; (how many: 4 + level, 10 at most)
@@ -603,10 +606,12 @@ ps_b1:          clr     0,x
                 ldaa    #10
 ps_f0:          staa    ps_n
                 staa    reds_left
-ps_b2:          jsr     rnd             ; the first: any group
-                andb    #31
+ps_b2:          jsr     rnd             ; the first: any group of the wide
+                andb    #31             ; ... floors
                 cmpb    #24
                 bcc     ps_b2
+                cmpb    #2*RED_F
+                bcs     ps_b2
                 stab    ps_g
 ps_b3:          jsr     ps_place        ; place it; then the next
                 dec     ps_n
@@ -667,6 +672,8 @@ pc_f1:          inx
                 bne     pc_b1
                 rts
 
+RED_F           equ     4               ; (the first floor with red doors: the
+                                        ; ... building's wide from there)
 ; ps_place: group ps_g chosen: a door of the group made red (orange)
 ; in its floor's slot, every group's distance brought down to its
 ; distance from this one
