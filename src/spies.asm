@@ -419,6 +419,7 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jsr     cars_move
                 jsr     p_ride          ; (on a roof: with the car)
                 jsr     shots_hit
+                jsr     touch           ; (an enemy touching us: dead)
                 jsr     view_follow
                 jsr     view_move
                 jsr     top_spawn       ; (the top floor out of view: its
@@ -3427,6 +3428,46 @@ pn_x:           staa    plr+S_X
                 ldaa    #1
                 staa    p_snap
 pn_r:           rts
+
+; touch: on a floor (not falling, not fallen), an enemy on it as near
+; as to touch (our pixels and its overlapping 3 or more): dead, as a
+; fall (a moment, then the next of us)
+TOUCH_X         equ     5               ; (x apart less than this: touching)
+touch:          ldaa    p_mode
+                cmpa    #1
+                bne     tc_r
+                tst     p_fall
+                bne     tc_r
+                ldx     sp_first
+tc_b1:          cpx     sp_last
+                beq     tc_r
+                tst     S_DIR,x
+                beq     tc_nx
+                ldaa    S_POSE,x
+                cmpa    #$FF
+                beq     tc_nx
+                ldd     S_ROW,x         ; (its floor ours?)
+                subd    plr+S_ROW
+                bne     tc_nx
+                ldaa    S_X,x           ; (near enough?)
+                suba    plr+S_X
+                bpl     tc_f1
+                nega
+tc_f1:          cmpa    #TOUCH_X+1
+                bcs     tc_dead
+tc_nx:          ldab    #SREC
+                abx
+                bra     tc_b1
+tc_dead:        ldaa    #2
+                staa    p_fall
+                ldaa    #FALL_WAIT
+                staa    p_dtime
+                ldaa    hits
+                adda    #1
+                daa
+                staa    hits
+                inc     hits_d
+tc_r:           rts
 
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
 ; up to the shaft's top (we don't get off): our head would go a step

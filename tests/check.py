@@ -20,7 +20,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   patrol   an enemy off our floor only walks; on it, it aims, shoots,
            crouches, jumps
   moves    the moves happen (not just drawn right): a jump across a
-           shaft, a red door entered and done, a jump after, onto a roof
+           shaft, a red door entered and done, a jump after, onto a roof, an enemy
+           touching us: dead
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -139,13 +140,17 @@ SCRUNCH = {0: 0x02, 56: 0x00, 60: 0x08, 80: 0x00, 445: 0x04, 470: 0x00}
 RED = {0: 0x02, 112: 0x00, 114: 0x04, 130: 0x00, 135: 0x01, 137: 0x00, 215: 0x01, 217: 0x00}
 # (the seed set: down to floor 4, out left to its red door's knob, W: in, out; W again in front
 # of it, now blue: a jump)
+def nofoes():
+    """keys: no enemies (taken out before anything's drawn), for checks of
+    cars and moves (an enemy touching us would kill us)"""
+    return [f'until:{at("player_init")}'] + [f'poke:{SYM["spies"] + i*16 + 3:04X},00' for i in range(24)]
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
     for what, keys, script in (('riding down and up', ['type:2'], RIDE),
                                ('turning back as the view scrolls', ['type:2'], TURN),
                                ('riding a side elevator', ['type:2'], SIDE),
-                               ('jumping across a shaft, and falling', ['type:2'], JUMPS),
+                               ('jumping across a shaft, and falling (no enemies)', ['type:2'] + nofoes(), JUMPS),
                                ('riding on a car\'s roof', ['type:2'], ROOF),
                                ('scrunched on a roof at the top', ['type:2'], SCRUNCH),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR),
@@ -215,7 +220,7 @@ def t_return():
     """the empty center car gone up out of view while we wait on floor 4:
     it comes back down to us"""
     n, script = 2000, {0: 0x02, 140: 0x01, 168: 0x00, 172: 0x04, 192: 0x00}
-    cmds = ['type:2', f'until:{at("lp_end")}']
+    cmds = ['type:2'] + nofoes() + [f'until:{at("lp_end")}']
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("cars")},2']
     ys = [m[0]*256 + m[1] for m in mems(run(cmds))]
@@ -256,19 +261,22 @@ def t_moves():
             cmds += stick(script, k) + [f'until:{at("lp_end")},1'] + [f'mem:{at(a)},{m}' for a, m in names]
         ms = mems(run(cmds))
         return [ms[len(names)*k:len(names)*k+len(names)] for k in range(n)]
-    t = trace(['type:2'], JUMPS, 300, [('plr', 16)])
+    t = trace(['type:2'] + nofoes(), JUMPS, 300, [('plr', 16)])
     up = any(u[0][8] for u in t)
     across = any(t[k][0][2] < 56 for k in range(200, 235)) and any(u[0][2] > 72 for u in t[240:300])
-    t = trace(['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'], RED, 240,
+    t = trace(['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'] + nofoes(), RED, 240,
               [('plr', 16), ('p_mode', 1), ('reds_left', 1)])
     went_in = any(u[1][0] == 3 for u in t)
     done = t[0][2][0] - t[-1][2][0] == 1
     jumped_after = any(u[0][8] for u in t[216:])
-    t = trace(['type:2'], ROOF, 200, [('p_mode', 1)])
+    t = trace(['type:2'] + nofoes(), ROOF, 200, [('p_mode', 1)])
     roof = any(u[0][0] == 2 for u in t)
-    ok = up and across and went_in and done and jumped_after and roof
+    t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'], {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
+              200, [('p_fall', 1)])
+    touched = any(u[0][0] == 2 for u in t)
+    ok = up and across and went_in and done and jumped_after and roof and touched
     check('moves', ok, f'jump: up {up}, across {across}; red door: in {went_in}, done {done}, a jump after {jumped_after}; '
-          f'onto a roof {roof}')
+          f'onto a roof {roof}; an enemy walking into us: dead {touched}')
 
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
