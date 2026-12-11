@@ -194,6 +194,7 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+sp_cool         rmb     1               ; updates till another enemy may come
 p_ref           rmb     2               ; spies_move: our row (the rider's in
                                         ; ... a car), for "on its floor"
 si_top          rmb     1               ; spies_init: none on the top floor
@@ -1076,6 +1077,8 @@ si_r:           rts
 ; at random
 top_spawn:      tst     top_pend
                 beq     ts_r
+                tst     sp_cool         ; (another just out: not yet)
+                bne     ts_r
                 ldd     vt
                 subd    #HB_TOP+HB_FLOOR_H
                 bcs     ts_r
@@ -1091,6 +1094,8 @@ top_spawn:      tst     top_pend
                 std     sp_rec
                 clr     sp_l
                 ldab    sp_t+1
+                ldaa    #SPAWN_GAP
+                staa    sp_cool
                 jmp     si_one
 ts_r:           rts
 
@@ -1098,6 +1103,7 @@ ts_r:           rts
 ; of its side's group (one at random, not red): the door opens, it
 ; stands in it, walking off a way at random; the door closes after
 DOOR_T          equ     24              ; (updates a door stays open)
+SPAWN_GAP       equ     30              ; (updates between enemies coming out)
 sp_spawn:       ldd     sp_rec          ; (its number: floor 2f + side)
                 subd    #spies
                 lsrd
@@ -1161,6 +1167,9 @@ spn_f3:         staa    S_X,x
                 ldaa    #$FF
 spn_f4:         ldx     sp_rec
                 staa    S_DIR,x
+                jsr     sib_fix
+                ldaa    #SPAWN_GAP      ; (none other out for a while)
+                staa    sp_cool
                 jmp     door_open
 
 ; door_open: door ds_d of floor ds_f opened (black) for DOOR_T updates
@@ -1349,7 +1358,55 @@ so_f1:          ldaa    0,x
                 stab    S_FT,x
                 ldaa    #50
                 staa    S_WT,x
-                rts
+                ldaa    S_XMAX,x        ; (anywhere on its stretch, either
+                suba    S_XMIN,x        ; ... way: not all in step)
+                staa    sp_t
+so_b2:          jsr     rnd
+                anda    #31
+                cmpa    sp_t
+                bhi     so_b2
+                ldx     sp_rec
+                adda    S_XMIN,x
+                staa    S_X,x
+                jsr     si_bit
+                ldaa    #1
+                tstb
+                beq     so_f2
+                ldaa    #$FF
+so_f2:          ldx     sp_rec
+                staa    S_DIR,x
+                jmp     sib_fix
+
+; sib_fix: enemy sp_rec and the one on the other side of its floor: the
+; same way, near the same place on their stretches (in step, like ducks
+; in a gallery): it turns the other way
+sib_fix:        ldd     sp_rec          ; (the other: its record's pair)
+                subd    #spies
+                eorb    #SREC
+                addd    #spies
+                std     sp_s
+                ldx     sp_s
+                tst     S_DIR,x
+                beq     sbf_r
+                ldaa    S_POSE,x
+                cmpa    #$FF
+                beq     sbf_r
+                ldaa    S_X,x           ; (its place on its stretch)
+                suba    S_XMIN,x
+                staa    sp_t
+                ldab    S_DIR,x
+                ldx     sp_rec
+                cmpb    S_DIR,x
+                bne     sbf_r
+                ldaa    S_X,x           ; (ours, less its: within 5?)
+                suba    S_XMIN,x
+                suba    sp_t
+                bpl     sbf_f1
+                nega
+sbf_f1:         cmpa    #6
+                bcc     sbf_r
+                neg     S_DIR,x
+sbf_r:          rts
 
 ; spies_move: each enemy: a jump or a duck under way, or now and then
 ; begun; else a pixel along its stretch every second update (turning at
@@ -1357,7 +1414,10 @@ so_f1:          ldaa    0,x
 JUMP_T          equ     20              ; (updates of a jump: up 12 lines)
 JUMP_H          equ     12
 AIM_HOLD        equ     10              ; (updates it stays after it fires)
-spies_move:     jsr     sp_range        ; (only those near the view)
+spies_move:     tst     sp_cool         ; (one out lately: none other yet)
+                beq     smv_c0
+                dec     sp_cool
+smv_c0:         jsr     sp_range        ; (only those near the view)
                 ldd     #$4000          ; (our row: an enemy on our floor
                 ldab    p_mode          ; ... is within half a floor of it;
                 cmpb    #3              ; ... in a car, the rider's; inside
@@ -1383,7 +1443,15 @@ smv_b1:         stx     sp_rec
                 bne     smv_skip
                 dec     S_WT,x
                 bne     smv_skip
-                jsr     si_bit
+                tst     sp_cool         ; (another just out: a while yet)
+                beq     smv_sb
+                jsr     rnd
+                ldx     sp_rec
+                anda    #15
+                inca
+                staa    S_WT,x
+                bra     smv_skip
+smv_sb:         jsr     si_bit
                 tstb
                 bne     smv_sp
                 ldx     sp_rec
