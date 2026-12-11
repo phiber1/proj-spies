@@ -157,9 +157,9 @@ sh_new          rmb     1               ; shots_draw: old places (0), new (1)
 d_spd           rmb     2               ; the level's enemies: shots' speed
 d_fbase         rmb     1               ; ... (8.8), updates between shots
 d_fmask         rmb     1               ; ... (base + random AND mask), a
-d_jump          rmb     1               ; ... jump's chance, a jump's or a
-d_duck          rmb     1               ; ... crouch's (out of 256), its stop
-d_aim           rmb     1               ; ... to shoot (gun out; fires
+d_jump          rmb     1               ; ... a dodge's chance (our shot at
+d_duck          rmb     1               ; ... it), a crouched aim's (out of
+d_aim           rmb     1               ; ... 256), its stop to shoot (gun out; fires
                                         ; ... AIM_HOLD before its end)
 p_mode          rmb     1               ; us: 0 in the elevator, 1 on a floor,
 p_side          rmb     1               ; ... the floor's side (0 left, 1
@@ -195,6 +195,8 @@ p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
 sp_cool         rmb     1               ; updates till another enemy may come
+d_rcr           rmb     1               ; ... our shot this near: a crouch
+d_rjp           rmb     1               ; ... under it, a jump over it
 p_ref           rmb     2               ; spies_move: our row (the rider's in
                                         ; ... a car), for "on its floor"
 si_top          rmb     1               ; spies_init: none on the top floor
@@ -500,7 +502,7 @@ set_level:      ldab    lvl
                 bls     sl_f1
                 ldab    #6
 sl_f1:          decb
-                ldaa    #7
+                ldaa    #9
                 mul
                 addd    #d_tab
                 std     sp_s
@@ -513,21 +515,28 @@ sl_f1:          decb
                 std     d_jump
                 ldaa    6,x
                 staa    d_aim
+                ldd     7,x
+                staa    d_rcr
+                stab    d_rjp
                 rts
-;               shots' speed, wait between shots (base, mask), jump, duck,
-;               stop to shoot (the warning: it less AIM_HOLD)
+;               shots' speed, wait between shots (base, mask), a dodge's
+;               chance (our shot at it: a crouch under a chest shot, a jump
+;               over a low one), a crouched aim's (a low shot), its stop to
+;               shoot (the warning: it less AIM_HOLD), how near our shot is
+;               when it crouches, jumps (just in time at that speed).  The
+;               first building: no dodging, no crouching at all
 d_tab:          fdb     $0140
-                fcb     90, 63, 24, 48, 36
+                fcb     90, 63, 0, 0, 36, 9, 12
                 fdb     $0180
-                fcb     75, 63, 32, 64, 32
+                fcb     75, 63, 64, 40, 32, 11, 14
                 fdb     $01C0
-                fcb     60, 63, 40, 80, 28
+                fcb     60, 63, 104, 64, 28, 12, 16
                 fdb     $0200
-                fcb     50, 31, 48, 96, 24
+                fcb     50, 31, 144, 88, 24, 14, 18
                 fdb     $0240
-                fcb     40, 31, 56, 112, 20
+                fcb     40, 31, 184, 112, 20, 15, 20
                 fdb     $0280
-                fcb     30, 31, 64, 128, 16
+                fcb     30, 31, 224, 136, 16, 17, 22
 
 ; key_l: L pressed: the next level (1-6), its secret doors placed
 key_l:          ldaa    #$FF-$10        ; (column 4, row 1)
@@ -1500,7 +1509,21 @@ sm_nj:          ldaa    S_FT,x          ; aiming: stopped, gun out (the last
                 bhi     sm_a0
                 ldaa    #$FF
 sm_a0:          staa    S_DIR,x
-sm_a1:          tst     S_DT,x          ; (crouching: it stays down through
+                jsr     rnd             ; (crouched for it, by the level's
+                ldx     sp_rec          ; ... chance: a low shot)
+                cmpa    d_duck
+                bcc     sm_a1
+                ldaa    S_FT,x
+                inca
+                staa    S_DT,x
+sm_a1:          tst     S_DT,x          ; (aiming, standing: our shot coming
+                bne     sm_a1c          ; ... at it, it may dodge still: a
+                jsr     sm_dodge        ; ... crouch (the aim goes on, low),
+                ldx     sp_rec          ; ... a jump (the aim waits for it))
+                tst     S_JT,x
+                beq     sm_a1c
+                jmp     smv_pose
+sm_a1c:         tst     S_DT,x          ; (crouching: it stays down through
                 beq     sm_a2           ; ... the aim)
                 ldaa    S_FT,x
                 inca
@@ -1528,23 +1551,8 @@ smv_f1:         tst     S_DT,x
                 beq     smv_f2
                 dec     S_DT,x
                 bra     smv_pose
-smv_f2:         dec     S_WT,x          ; (now and then: a jump, a duck: at
-                bne     smv_walk        ; ... its own times; how likely: the
-                jsr     rnd             ; ... level's (d_jump, d_duck: out
-                ldx     sp_rec          ; ... of 256))
-                tba
-                anda    #63
-                adda    #40
-                staa    S_WT,x
-                cmpb    d_jump
-                bcs     smv_j
-                cmpb    d_duck
-                bcc     smv_walk
-                ldaa    #30
-                staa    S_DT,x
-                bra     smv_pose
-smv_j:          ldaa    #JUMP_T
-                staa    S_JT,x
+smv_f2:         jsr     sm_dodge        ; (our shot coming at it: maybe a
+                bcs     smv_pose        ; ... dodge, by the level)
 smv_walk:       ldaa    sp_rec+1        ; (a pixel every second update, the
                 lsra                    ; ... enemies taking turns: by the
                 lsra                    ; ... record's parity, SREC 16)
@@ -1593,6 +1601,81 @@ smv_nx:         ldx     sp_rec
                 beq     smv_r
                 jmp     smv_b1
 smv_r:          jmp     shots_move
+
+; sm_dodge: enemy sp_rec walking: one of our shots on its floor coming
+; at it, just near enough (a chest shot: d_rcr pixels, a low one:
+; d_rjp): once a shot, by the level's chance (d_jump), it crouches under
+; it or jumps over it.  Carry set if it did
+sm_dodge:       tst     d_jump
+                bne     dg_go
+                clc
+                rts
+dg_go:          ldx     #shots
+dg_b1:          stx     sp_s
+                tst     H_ON,x
+                beq     dg_nx
+                ldaa    H_OWN,x
+                cmpa    #$FF
+                bne     dg_nx
+                ldd     H_ROW,x         ; (its height on it: chest, low)
+                ldx     sp_rec
+                subd    S_ROW,x
+                tsta
+                bne     dg_nx
+                cmpb    #SHOT_ROW
+                beq     dg_k1
+                cmpb    #SHOT_ROWD
+                bne     dg_nx
+                ldab    d_rjp
+                bra     dg_k2
+dg_k1:          ldab    d_rcr
+dg_k2:          stab    sp_t            ; (how near: the time it needs)
+                ldx     sp_s            ; (coming at it: how far)
+                ldaa    H_X,x
+                staa    sk_l
+                tst     H_DIR,x
+                bmi     dg_lt
+                ldx     sp_rec          ; (going right: its x less the shot's)
+                ldaa    S_X,x
+                suba    sk_l
+                bra     dg_d
+dg_lt:          ldx     sp_rec          ; (going left: the shot's less its
+                suba    S_X,x           ; ... right end)
+                bcs     dg_nx
+                suba    #8
+dg_d:           bcs     dg_nx           ; (past it, or going away)
+                cmpa    sp_t
+                bhi     dg_nx
+                ldd     sp_s            ; (this shot: once)
+                cmpb    S_WT,x
+                beq     dg_nx
+                stab    S_WT,x
+                jsr     rnd
+                ldx     sp_rec
+                cmpa    d_jump
+                bcc     dg_nx
+                ldx     sp_s
+                ldab    H_ROW+1,x
+                ldx     sp_rec
+                subb    S_ROW+1,x
+                cmpb    #SHOT_ROW
+                bne     dg_jp
+                ldaa    #12             ; (a chest shot: down under it)
+                staa    S_DT,x
+                sec
+                rts
+dg_jp:          ldaa    #JUMP_T         ; (a low one: up over it)
+                staa    S_JT,x
+                sec
+                rts
+dg_nx:          ldx     sp_s
+                ldab    #HREC
+                abx
+                cpx     #shots+NPOOL*HREC
+                beq     dg_no
+                jmp     dg_b1
+dg_no:          clc
+                rts
 
 ; fire: enemy sp_rec fires, if one of its three shots is free: from its
 ; front, at its chest, its way
