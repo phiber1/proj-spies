@@ -59,8 +59,11 @@
 BAR             equ     16              ; the bar's lines at the top
 VIEW            equ     192-BAR         ; the building's lines shown
 STEP_VIEW       equ     3*HB_FLOOR_H    ; a scroll: three floors
-MAX_TOP         equ     HB_ROWS-VIEW
+MAX_TOP         equ     HB_ROWS-VIEW    ; (the garage in view: the way down
+                                        ; ... open; else MAX_PLAY, no lower
+                                        ; ... than the bottom floors' view)
 VT0             equ     HB_TOP-4        ; the first view (the roof's edge)
+MAX_PLAY        equ     VT0+3*STEP_VIEW
 CAR_SPD         equ     2               ; the car: lines an update,
 CAR_PAUSE       equ     75              ; ... updates at a floor (2.5 s)
 NFL             equ     12              ; floors
@@ -199,6 +202,9 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+max_top         rmb     2               ; the view's lowest top (MAX_PLAY;
+                                        ; ... the way down open: MAX_TOP)
+g_open          rmb     1               ; the way down to the garage open
 mr_s            rmb     2               ; us_mirror: the pose made from, made,
 mr_d            rmb     2               ; ... its source row, shift, rows
 mr_x            rmb     2               ; ... left, scratch
@@ -385,6 +391,9 @@ start:          sei
                 staa    top_pend        ; ... floor, where we begin; its
                 jsr     spies_init      ; ... chance comes when it's out of
                 clr     si_top          ; ... view)
+                ldd     #MAX_PLAY       ; (the garage shut, out of view)
+                std     max_top
+                clr     g_open
                 jsr     us_mirror       ; (our poses facing left: made, after
                                         ; ... the random placings: their
                                         ; ... times as before)
@@ -448,6 +457,8 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jsr     p_ride          ; (on a roof: with the car)
                 jsr     shots_hit
                 jsr     touch           ; (an enemy touching us: dead)
+                jsr     g_check         ; (all the red doors, the ground
+                                        ; ... floor: the way down opens)
                 jsr     view_follow
                 jsr     view_move
                 jsr     top_spawn       ; (the top floor out of view: its
@@ -3668,6 +3679,55 @@ tc_nx:          ldab    #SREC
 tc_dead:        jmp     p_die
 tc_r:           rts
 
+; g_check: every red door done and us on the ground floor (our row, a
+; rider's in a car, within half a floor of its): the way down opens,
+; with a sound: the street under the right shaft open (drawn anew), its
+; car's lowest floor the garage, the view allowed down to it
+GROUND_ROW      equ     HB_TOP+SPY_ROW+(NFLOORS-1)*HB_FLOOR_H
+g_check:        tst     g_open
+                bne     gc_r
+                tst     reds_left
+                bne     gc_r
+                tst     p_fall
+                bne     gc_r
+                ldaa    p_mode          ; (inside a door: not yet)
+                cmpa    #3
+                beq     gc_r
+                ldd     plr+S_ROW
+                tst     p_mode
+                bne     gc_f1
+                ldx     p_car
+                ldd     0,x
+                addd    #CAR_H-2-32
+gc_f1:          subd    #GROUND_ROW-HB_FLOOR_H/2+1
+                bcs     gc_r
+                subd    #HB_FLOOR_H-1
+                bcc     gc_r
+                inc     g_open
+                ldx     #hb_rows+HB_STREET
+                ldab    #ST_ROWS
+                ldaa    #PAT_ST_OPEN
+gc_b1:          staa    0,x
+                inx
+                decb
+                bne     gc_b1
+                ldaa    #NFLOORS        ; (the right car: down to the garage)
+                staa    cars+2*CREC+11
+                ldd     #MAX_TOP
+                std     max_top
+                ldaa    #1
+                staa    first
+                ldx     #s_open
+                ldaa    #8
+                jmp     snd_play
+gc_r:           rts
+; s_open: the way down open: a low rumble, a rising note
+s_open:         fcb     10, SND_NOISE
+                fdb     2600, 0
+                fcb     14, SND_TONE
+                fdb     1600, -50
+                fcb     0
+
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
 ; up to the shaft's top (we don't get off): our head would go a step
 ; past it: scrunched (the car stops there, we crouch a moment: then
@@ -4156,9 +4216,9 @@ vo_f1:          ldaa    #STEP_VIEW
                 mul
                 addd    #VT0
                 std     sk_l
-                subd    #MAX_TOP
+                subd    max_top
                 bls     vo_f2
-                ldd     #MAX_TOP
+                ldd     max_top
                 std     sk_l
 vo_f2:          ldd     sk_l
                 rts
@@ -4888,9 +4948,9 @@ vfx2:
                 ldd     vt_to
                 addd    #STEP_VIEW
                 std     c_t             ; (no CMPD on the 6803)
-                subd    #MAX_TOP
+                subd    max_top
                 bls     vf_d1
-                ldd     #MAX_TOP
+                ldd     max_top
                 std     c_t
 vf_d1:          ldaa    p_mode          ; (on a roof: not past our top; us
                 cmpa    #2              ; ... and the car taller than a

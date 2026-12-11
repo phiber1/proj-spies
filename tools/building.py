@@ -24,7 +24,10 @@ DOOR = FLOOR_H - SLAB - WALL - FRAME
 NFLOORS = 12
 SKY = 24                # rows of sky above the roof
 ROOF = 8
-STREET = 24             # rows below the ground floor
+ST_ROWS = 8             # under the ground floor: the street (the right
+GARAGE = 20             # ... shaft shut: the way down, till it opens), the
+GARAGE_X = 24           # ... garage (its lower part open at the left: the
+BSLAB = 4               # ... van's way out), its floor: a floor's height
 SHAFT_L, SHAFT_R = 56, 72   # the elevator shaft: pixels SHAFT_L .. SHAFT_R-1
 SIDE_F = 8              # the floors from here down: a shaft each side too
 SIDES = [(8, 24), (104, 120)]
@@ -73,12 +76,20 @@ def line(f, kind, marked=()):
     if kind == "sky":
         return px
     for x in range(m, 128 - m):
-        px[x] = W if kind in ("slab", "roof", "street") else K
-    if kind == "street":                        # (the shafts open on down:
-        px = [W] * 128                          # ... a basement, unseen)
-        for sl, sr in shafts(NFLOORS - 1):
+        px[x] = W if kind in ("slab", "roof", "street", "street_open", "bslab") else K
+    if kind in ("street", "street_open"):       # (the shafts open on down to
+        px = [W] * 128                          # ... the garage, unseen; the
+        for sl, sr in shafts(NFLOORS - 1):      # ... right one shut till the
+            if kind == "street" and sl == SIDES[1][0]:   # ... way down opens)
+                continue
             for x in range(sl + 1, sr - 1):
                 px[x] = K
+        return px
+    if kind == "bslab":
+        return [W] * 128
+    if kind in ("garage", "garage_x"):          # (dark; its walls the ground
+        px[m] = W if kind == "garage" else K    # ... floor's; the left one
+        px[128 - m - 1] = W                     # ... open low down: the way out)
         return px
     if kind not in ("roof",):
         px[m] = px[128 - m - 1] = W                 # the building's sides
@@ -287,8 +298,12 @@ def building():
         use(line(f, "door"), DOOR - KNOB_ROW - 1)
         floors.append((r0, index[pack(line(f, "door"))], index[pack(line(f, "knob"))]))
         use(line(f, "slab"), SLAB)
-    use(line(0, "street"), STREET)
-    return pats, index, rows, floors
+    use(line(NFLOORS - 1, "street"), ST_ROWS)
+    use(line(NFLOORS - 1, "garage"), GARAGE)
+    use(line(NFLOORS - 1, "garage_x"), GARAGE_X)
+    use(line(NFLOORS - 1, "bslab"), BSLAB)
+    use(line(NFLOORS - 1, "street_open"), 0)    # (a pattern, no rows: the way
+    return pats, index, rows, floors            # ... down open)
 
 
 def main():
@@ -298,6 +313,10 @@ def main():
     print(f"HB_NPAT         equ     {len(pats)}")
     print(f"HB_FLOOR_H      equ     {FLOOR_H}")
     print(f"HB_TOP          equ     {SKY + ROOF}  ; (the top floor's first row)")
+    print(f"HB_STREET       equ     {SKY + ROOF + NFLOORS * FLOOR_H}  ; (the street's first row, under the ground floor)")
+    print(f"ST_ROWS         equ     {ST_ROWS}  ; (its rows)")
+    print(f"PAT_ST_SHUT     equ     {index[pack(line(NFLOORS - 1, 'street'))]}  ; (its pattern: the way down shut,")
+    print(f"PAT_ST_OPEN     equ     {index[pack(line(NFLOORS - 1, 'street_open'))]}  ; ... open)")
     print("hb_pats:")
     for p in pats:
         print("                fcb     " + ",".join(f"${v:02X}" for v in p))
