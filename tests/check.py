@@ -45,6 +45,16 @@ def block(name):
     return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
             for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
 PATS, ART, US, DIE = block('hb_pats'), block('spy_art'), block('us_art'), block('die_art')
+def mirror_pose(p):                     # (our poses 7-9: made at the start from 0-2, as us_mirror does)
+    rev = lambda x: ((x & 3) << 6) | ((x & 0x0C) << 2) | ((x & 0x30) >> 2) | (x >> 6)
+    out = []
+    for sh in range(4):
+        for r in range(16):
+            m0, a0, m1, a1, m2, a2 = US[(p*4 + (4 - sh if sh else 0))*16 + r]
+            out.append(bytes([rev(m1), rev(a1), rev(m0), rev(a0), 0xFF, 0]) if sh == 0
+                       else bytes([rev(m2), rev(a2), rev(m1), rev(a1), rev(m0), rev(a0)]))
+    return out
+US = US + mirror_pose(0) + mirror_pose(1) + mirror_pose(2)
 def car_full(rider):                    # (a car's 58 rows: roof, inside, the rider's rows twice each, floor)
     inside, white, r0 = block('car_int')[0], b'\xff' * 4, const('CAR_RR0')
     rows = [white] * 2 + [inside] * (r0 - 2)

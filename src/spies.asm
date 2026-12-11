@@ -199,6 +199,13 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+mr_s            rmb     2               ; us_mirror: the pose made from, made,
+mr_d            rmb     2               ; ... its source row, shift, rows
+mr_x            rmb     2               ; ... left, scratch
+mr_k            rmb     1
+mr_r            rmb     1
+mr_t            rmb     1
+mr_u            rmb     1
 p_wblk          rmb     1               ; W pressed to stand up (or jump out
                                         ; ... of a car): no jump till let go
 p_dic           rmb     1               ; dead in a car: our figure in it
@@ -378,6 +385,9 @@ start:          sei
                 staa    top_pend        ; ... floor, where we begin; its
                 jsr     spies_init      ; ... chance comes when it's out of
                 clr     si_top          ; ... view)
+                jsr     us_mirror       ; (our poses facing left: made, after
+                                        ; ... the random placings: their
+                                        ; ... times as before)
                 clr     hits
                 ldaa    #1
                 staa    hits_d
@@ -3322,6 +3332,107 @@ pin_done:       ldaa    #TXT_BLUE       ; (shut, blue: done)
                 clr     p_ph
                 jmp     pm_end
 
+; us_mirror: our poses facing left (7-9: walking, walking, crouching)
+; made from 0-2, mirrored, into RAM the program doesn't load: the
+; screen's hidden bottom rows (the gutter: nothing's drawn there) and
+; above the program (LOADM's stack while it loads, free after).  Each
+; pixel pair's order reversed in each byte, the bytes reversed: shift
+; s from shift 4-s (12 pixels across); shift 0 from its own 8 pixels
+US_M7           equ     $5800           ; (the gutter: 384 bytes a pose)
+US_M8           equ     $5800+384
+US_M9           equ     CODE_END        ; (above the program, below $B000)
+us_mtab:        fdb     US_M7-7*384     ; (each less its pose's offset: the
+                fdb     US_M8-8*384     ; ... art's base, as spy_draw wants)
+                fdb     US_M9-9*384
+us_mirror:      ldx     #us_art         ; (pose 0 -> 7, 1 -> 8, 2 -> 9)
+                stx     mr_s
+                ldx     #US_M7
+                bsr     mr_pose
+                ldx     #us_art+384
+                stx     mr_s
+                ldx     #US_M8
+                bsr     mr_pose
+                ldx     #us_art+768
+                stx     mr_s
+                ldx     #US_M9
+mr_pose:        stx     mr_d            ; (one: its 4 shifts, 16 rows each)
+                clr     mr_k
+mrp_b1:         ldab    mr_k            ; (its source: shift 4-k; 0: 0)
+                beq     mrp_f1
+                ldaa    #4
+                sba
+                tab
+mrp_f1:         ldaa    #96
+                mul
+                addd    mr_s
+                std     mr_x
+                ldaa    #16
+                staa    mr_r
+mrp_b2:         ldx     mr_x            ; (a row: 3 mask/art pairs)
+                tst     mr_k
+                bne     mrp_s
+                ldab    #2              ; (shift 0: pair 1, pair 0, blank)
+                bsr     mr_pair
+                clrb
+                bsr     mr_pair
+                ldx     mr_d
+                ldd     #$FF00
+                std     0,x
+                inx
+                inx
+                stx     mr_d
+                bra     mrp_nx
+mrp_s:          ldab    #4              ; (else: pairs 2, 1, 0)
+                bsr     mr_pair
+                ldab    #2
+                bsr     mr_pair
+                clrb
+                bsr     mr_pair
+mrp_nx:         ldd     mr_x
+                addd    #6
+                std     mr_x
+                dec     mr_r
+                bne     mrp_b2
+                inc     mr_k
+                ldaa    mr_k
+                cmpa    #4
+                bne     mrp_b1
+                rts
+; mr_pair: B = a pair's place in the source row (mr_x): its mask and art,
+; each mirrored, to mr_d (on 2)
+mr_pair:        ldx     mr_x
+                abx
+                ldaa    0,x
+                bsr     mr_rev
+                psha
+                ldaa    1,x
+                bsr     mr_rev
+                tab
+                pula
+                ldx     mr_d
+                std     0,x
+                inx
+                inx
+                stx     mr_d
+                rts
+; mr_rev: A = a byte: its four pixel pairs in the other order (X kept)
+mr_rev:         staa    mr_t
+                clra
+                ldab    #4
+mrr_b1:         asla
+                asla
+                psha
+                ldaa    mr_t
+                anda    #3
+                staa    mr_u
+                pula
+                oraa    mr_u
+                lsr     mr_t
+                lsr     mr_t
+                decb
+                bne     mrr_b1
+                rts
+
 ; p_crouch: crouching sticks: Z, down (A, S then only turn us); down,
 ; W stands us up (that W only: a jump wants it let go and pressed
 ; again: p_wblk); W let go: p_wblk off
@@ -4201,7 +4312,17 @@ pf_no:          clc
 ; player_draw: us on a floor (spy_draw with our art); in the car, the
 ; car's art has us (our figure taken off if it was drawn)
 player_draw:    ldd     #us_art         ; (dead on a floor or a roof: our
-                std     sp_artb         ; ... death's art, flung then slumped)
+                ldab    plr+S_POSE      ; ... death's art, flung then slumped;
+                cmpb    #7              ; ... poses 7-9: made at the start,
+                bcs     pdw_a0          ; ... in their own places)
+                subb    #7
+                aslb
+                ldx     #us_mtab
+                abx
+                ldd     0,x
+                bra     pdw_a1
+pdw_a0:         ldd     #us_art
+pdw_a1:         std     sp_artb
                 ldaa    p_fall
                 cmpa    #2
                 bne     pdw_f0

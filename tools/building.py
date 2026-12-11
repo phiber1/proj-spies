@@ -345,8 +345,8 @@ def main():
     for f in range(NFLOORS):
         m = margin(f)
         print(f"                fcb     {m + 1}, {128 - m - 5}")
-    print("us_art:                          ; our art: pose, shift, row: mask, art x 3")
-    for r in spy_art(US):
+    print("us_art:                          ; ours: poses 0-6 (7-9: 0-2 mirrored, at the start)")
+    for r in spy_art(US, POSES[:7]):    # (7-9, facing left: the game mirrors 0-2)
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print(f"CAR_H           equ     {CAR_H}")
     print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte,")
