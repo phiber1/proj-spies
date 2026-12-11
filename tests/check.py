@@ -15,6 +15,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   view     a ride on a car's roof down the building: the view follows,
            no shaking, us always on it
   return   the empty center car, gone up out of view, comes back down
+  patrol   an enemy off our floor only walks; on it, it aims, shoots,
+           crouches, jumps
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -210,6 +212,28 @@ def t_return():
     back = gone is not None and any(y >= floor4 for y in ys[gone:])
     check('return', back, f'the empty car went up (update {gone}) and came back down to floor 4: {back}')
 
+def t_patrol():
+    """riding down and up: an enemy off our floor only patrols (no aim,
+    shot, crouch or jump); on it, it does"""
+    n = 900
+    cmds = ['type:2', f'until:{at("lp_end")}']
+    for k in range(n):
+        cmds += stick(RIDE, k) + [f'until:{at("lp_end")},1', f'mem:{at("spies")},384', f'mem:{at("p_ref")},2']
+    ms = mems(run(cmds))
+    off = on = 0
+    jt = {}
+    for k in range(n):
+        sp, ref = ms[2*k], ms[2*k+1][0]*256 + ms[2*k+1][1]
+        for i in range(24):
+            r = sp[i*16:i*16+16]
+            if not r[3] or r[4] == 0xFF: continue
+            busy = r[4] in (2, 3, 4, 5, 6, 9) or r[9] > 0 or r[8] > jt.get(i, 0)
+            jt[i] = r[8]
+            if busy:
+                if abs(ref - (r[0]*256 + r[1])) < FLOOR_H // 2: on += 1
+                else: off += 1
+    check('patrol', bool(not off and on), f'enemies busy (aim, crouch, jump) off our floor: {off} updates, on it: {on}')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -251,6 +275,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_view, t_return, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

@@ -194,6 +194,8 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+p_ref           rmb     2               ; spies_move: our row (the rider's in
+                                        ; ... a car), for "on its floor"
 si_top          rmb     1               ; spies_init: none on the top floor
 top_pend        rmb     1               ; the top floor's enemy still to come
 p_lfl           rmb     1               ; on a car's roof: the floor it's level
@@ -1070,6 +1072,13 @@ JUMP_T          equ     20              ; (updates of a jump: up 12 lines)
 JUMP_H          equ     12
 AIM_HOLD        equ     10              ; (updates it stays after it fires)
 spies_move:     jsr     sp_range        ; (only those near the view)
+                ldd     plr+S_ROW       ; (our row: an enemy on our floor
+                tst     p_mode          ; ... is within half a floor of it;
+                bne     smv_r0          ; ... in a car, the rider's)
+                ldx     p_car
+                ldd     0,x
+                addd    #CAR_H-2-32     ; (RIDER_R0, defined later)
+smv_r0:         std     p_ref
                 ldx     sp_first
                 cpx     sp_last
                 bne     smv_b1
@@ -1084,7 +1093,25 @@ smv_b1:         stx     sp_rec
                 bcc     smv_f0
 smv_skip:       jmp     smv_nx
 smv_f0:         ldx     sp_rec
-                tst     S_JT,x          ; (jumping: on with it; its aim waits
+                ldd     p_ref           ; (not on our floor: it patrols, no
+                subd    S_ROW,x         ; ... more: no shots, no jump, no
+                addd    #HB_FLOOR_H/2-1 ; ... duck; its count held short of
+                bmi     sm_off          ; ... its aim, a jump under way done)
+                subd    #HB_FLOOR_H-1
+                bcs     sm_on
+sm_off:         tst     S_JT,x
+                beq     smo_f1
+                dec     S_JT,x
+smo_f1:         clr     S_DT,x
+                ldaa    d_aim
+                inca
+                cmpa    S_FT,x
+                bcc     smo_f2
+                dec     S_FT,x
+                jmp     smv_walk
+smo_f2:         staa    S_FT,x
+                jmp     smv_walk
+sm_on:          tst     S_JT,x          ; (jumping: on with it; its aim waits
                 beq     sm_nj           ; ... till it's down)
                 dec     S_JT,x
                 ldaa    S_FT,x
