@@ -19,6 +19,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   return   the empty center car, gone up out of view, comes back down
   patrol   an enemy off our floor only walks; on it, it aims, shoots,
            crouches, jumps
+  moves    the moves happen (not just drawn right): a jump across a
+           shaft, a red door entered and done, a jump after, onto a roof
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -134,6 +136,9 @@ ROOF = {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00, 200: 0x10, 202: 0x00
 SCRUNCH = {0: 0x02, 56: 0x00, 60: 0x08, 80: 0x00, 445: 0x04, 470: 0x00}
 # (out on floor 2, right; the car back up a floor below: onto its roof from the right, against
 # the cable; up with it to the top, not getting off: scrunched, dead; the next of us)
+RED = {0: 0x02, 112: 0x00, 114: 0x04, 130: 0x00, 135: 0x01, 137: 0x00, 215: 0x01, 217: 0x00}
+# (the seed set: down to floor 4, out left to its red door's knob, W: in, out; W again in front
+# of it, now blue: a jump)
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
@@ -145,7 +150,7 @@ def t_screen():
                                ('scrunched on a roof at the top', ['type:2'], SCRUNCH),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR),
                                ('into a red door and out', ['type:2', f'until:{at("place_secrets")}',
-                                f'poke:{at("seed")},0001'], {0: 0x02, 112: 0x00, 114: 0x08, 129: 0x00, 134: 0x01, 136: 0x00}),
+                                f'poke:{at("seed")},0001'], RED),
                                ('an enemy shot, another out of a door', ['type:2', f'until:{at("lp_end")}']
                                 + [f'until:{at("lp_end")},1'] * 10 + [f'poke:{SYM["spies"] + 4*16 + 4:04X},FF',
                                 f'poke:{SYM["spies"] + 4*16 + 7:04X},03'], {})):
@@ -241,6 +246,30 @@ def t_patrol():
                 else: off += 1
     check('patrol', bool(not off and on), f'enemies busy (aim, crouch, jump) off our floor: {off} updates, on it: {on}')
 
+def t_moves():
+    """the moves themselves, not just the screen: a jump across a shaft
+    (up, over to the far side), a red door entered (it's done after), a
+    jump in front of it after, onto a car's roof"""
+    def trace(keys, script, n, names):
+        cmds = keys + [f'until:{at("lp_end")}']
+        for k in range(n):
+            cmds += stick(script, k) + [f'until:{at("lp_end")},1'] + [f'mem:{at(a)},{m}' for a, m in names]
+        ms = mems(run(cmds))
+        return [ms[len(names)*k:len(names)*k+len(names)] for k in range(n)]
+    t = trace(['type:2'], JUMPS, 300, [('plr', 16)])
+    up = any(u[0][8] for u in t)
+    across = any(t[k][0][2] < 56 for k in range(200, 235)) and any(u[0][2] > 72 for u in t[240:300])
+    t = trace(['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'], RED, 240,
+              [('plr', 16), ('p_mode', 1), ('reds_left', 1)])
+    went_in = any(u[1][0] == 3 for u in t)
+    done = t[0][2][0] - t[-1][2][0] == 1
+    jumped_after = any(u[0][8] for u in t[216:])
+    t = trace(['type:2'], ROOF, 200, [('p_mode', 1)])
+    roof = any(u[0][0] == 2 for u in t)
+    ok = up and across and went_in and done and jumped_after and roof
+    check('moves', ok, f'jump: up {up}, across {across}; red door: in {went_in}, done {done}, a jump after {jumped_after}; '
+          f'onto a roof {roof}')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -283,6 +312,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

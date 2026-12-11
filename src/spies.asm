@@ -2948,7 +2948,8 @@ pmf_f5:         ldab    joy             ; (W: a jump: up, or that way; not
 pmf_f5a:        jsr     p_atred         ; (at a red door's knob: in it,
                 bcc     pmf_f5b         ; ... not a jump)
                 jmp     p_enter
-pmf_f5b:        ldab    joy
+pmf_f5b:        ldx     #plr            ; (our record again: p_atred took X)
+                ldab    joy
                 ldaa    #JUMP_T
                 staa    S_JT,x
                 clra
