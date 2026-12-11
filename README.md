@@ -46,8 +46,12 @@ walking, ducking, jumping and shooting; and you.
   they patrol. Shoot one and, a few moments later, another may come
   out of a blue door there.
 
-A fall or a scrunch (for now) counts as a hit and starts you again at
-the top. The top floor, where you begin, has no enemies at first.
+Shot, touched by an enemy, scrunched or fallen, you're dead: a moment,
+then you're back on the nearest floor (a fall: the floor you fell from),
+on your side of the shaft, and no enemy comes out on that floor for a
+few seconds. (Lives are to come.) The top floor, where you begin, has
+no enemies at first. Enemies fire bursts of one to three shots (three in
+flight at most, as yours).
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the
 next level, E the enemies placed anew.
 

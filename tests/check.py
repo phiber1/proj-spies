@@ -22,6 +22,8 @@ VMC10 for Linux emulator (its tests/headless).  make check runs it.
   moves    the moves happen (not just drawn right): a jump across a
            shaft, a red door entered and done, a jump after, onto a roof, an enemy
            touching us: dead
+  death    dead and back: where (a fall's floor; where we stood), our
+           floor free of enemies a while
   secrets  each level's secret doors: 4 + the level (10 at most), never
            two in a group of doors
   cost     the update's cycles (the test build's debug port): a still
@@ -143,7 +145,8 @@ RED = {0: 0x02, 112: 0x00, 114: 0x04, 130: 0x00, 135: 0x01, 137: 0x00, 215: 0x01
 def nofoes():
     """keys: no enemies (taken out before anything's drawn), for checks of
     cars and moves (an enemy touching us would kill us)"""
-    return [f'until:{at("player_init")}'] + [f'poke:{SYM["spies"] + i*16 + 3:04X},00' for i in range(24)]
+    return ([f'until:{at("player_init")}'] + [f'poke:{SYM["spies"] + i*16 + 3:04X},00' for i in range(24)]
+            + [f'until:{at("lp_end")}', f'poke:{at("top_pend")},00'])   # (and not the top floor's later)
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
@@ -178,8 +181,8 @@ def t_screen():
 
 def t_cars():
     n = 900
-    cmds = ['type:2', f'until:{at("lp_end")}']
-    for k in range(n): cmds += stick(RIDE, k) + [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42']
+    cmds = ['type:2'] + nofoes() + [f'until:{at("lp_end")}']   # (no enemies: shot dead in the car, its
+    for k in range(n): cmds += stick(RIDE, k) + [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42']   # ... rider blinks)
     ms = mems(run(cmds))
     cut = 0
     for k in range(n):
@@ -198,7 +201,7 @@ def t_view():
     shaking (back and forth while the car stops at a floor), us always
     on it"""
     n, script = 1300, {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00}
-    cmds = ['type:2', f'until:{at("lp_end")}']
+    cmds = ['type:2'] + nofoes() + [f'until:{at("lp_end")}']
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("vt")},2', f'mem:{at("plr")},2',
                                     f'mem:{at("p_mode")},1']
@@ -278,6 +281,30 @@ def t_moves():
     check('moves', ok, f'jump: up {up}, across {across}; red door: in {went_in}, done {done}, a jump after {jumped_after}; '
           f'onto a roof {roof}; an enemy walking into us: dead {touched}')
 
+def t_death():
+    """dead and back: a fall from floor 2 (back on floor 2, at the shaft's
+    edge); touched on floor 1 (back there, no enemy on it for 3 s)"""
+    def trace(keys, script, n, names):
+        cmds = keys + [f'until:{at("lp_end")}']
+        for k in range(n):
+            cmds += stick(script, k) + [f'until:{at("lp_end")},1'] + [f'mem:{at(a)},{m}' for a, m in names]
+        ms = mems(run(cmds))
+        return [ms[len(names)*k:len(names)*k+len(names)] for k in range(n)]
+    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08, 268: 0x00,
+            270: 0x05, 272: 0x00}
+    t = trace(['type:2'] + nofoes(), fall, 400, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
+    died = next((k for k in range(400) if t[k][0][0] == 2), None)
+    back = died is not None and next((k for k in range(died, 400) if t[k][0][0] == 0), None)
+    fell_ok = bool(back) and t[back][1][0] == 2 and t[back][2][2] == 46
+    t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'], {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
+              260, [('p_fall', 1), ('p_fl', 1), ('spies', 64)])
+    died = next((k for k in range(260) if t[k][0][0] == 2), None)
+    back = died is not None and next((k for k in range(died, 260) if t[k][0][0] == 0), None)
+    def foes(u): return sum(1 for i in (2, 3) if u[2][i*16+3] and u[2][i*16+4] != 0xFF)
+    clear = bool(back) and t[back][1][0] == 1 and all(foes(u) == 0 for u in t[back:back+90])
+    check('death', fell_ok and clear, f'fell from floor 2: back there at its edge {fell_ok}; touched on floor 1: back '
+          f'there, no enemy on it for 3 s {clear}')
+
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
@@ -320,6 +347,6 @@ def t_cost():
 
 if __name__ == '__main__':
     if not os.path.exists(HEADLESS): sys.exit(f'no {HEADLESS}: build the VMC10 for Linux emulator')
-    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_secrets, t_cost): t()
+    for t in (t_screen, t_cars, t_view, t_return, t_patrol, t_moves, t_death, t_secrets, t_cost): t()
     print(f'{sum(results)} of {len(results)} checks passed')
     sys.exit(0 if all(results) else 1)

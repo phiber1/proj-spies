@@ -194,6 +194,11 @@ p_ox            rmb     1               ; a jump's step: the x before
 p_snap          rmb     1               ; our x snapped (a fall's start): our
                                         ; ... figure taken off whole first
 p_sq            rmb     1               ; on a car's roof: scrunched
+p_dk            rmb     1               ; dead: how (0 a fall, 1 shot or
+rs_fl           rmb     1               ; ... touched: a collapse), where
+rs_x            rmb     1               ; ... we come back: floor, x
+safe_fl         rmb     1               ; the floor we came back on: no
+safe_t          rmb     1               ; ... enemy out there for a while
 sp_cool         rmb     1               ; updates till another enemy may come
 us_shots        rmb     1               ; spies_move: any of our shots flying
 d_rcr           rmb     1               ; ... our shot this near: a crouch
@@ -269,6 +274,8 @@ hb_slots        rmb     24*32           ; each floor's door line (NSLOT, a
                                         ; ... floor), then their knob lines:
                                         ; ... secret doors, open, done
 fl_red          rmb     12              ; each floor's red doors (bit a door)
+sp_bur          rmb     24              ; each enemy's shots still to fire in
+                                        ; ... its aim (a burst: 1-3)
 pl_n            rmb     1               ; doors to paint on the screen: how
 pl_tab          rmb     6*2             ; ... many, each floor, first byte
 da_tab          rmb     4*3             ; doors open (an enemy out): floor,
@@ -436,7 +443,6 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 PROF    $FC
                 inc     sh_new
                 jsr     shots_draw
-                jsr     hits_show
                 clr     scr             ; (the scroll's lines: all redrawn)
 lp_end:         ldd     FRC             ; its cycles: to the debug port
                 subd    t0
@@ -1088,8 +1094,13 @@ si_r:           rts
 ; at random
 top_spawn:      tst     top_pend
                 beq     ts_r
-                tst     sp_cool         ; (another just out: not yet)
-                bne     ts_r
+                tst     sp_cool         ; (another just out: not yet; we
+                bne     ts_r            ; ... just back there: not yet)
+                tst     safe_t
+                beq     ts_go
+                tst     safe_fl
+                beq     ts_r
+ts_go:
                 ldd     vt
                 subd    #HB_TOP+HB_FLOOR_H
                 bcs     ts_r
@@ -1144,7 +1155,7 @@ sp_spawn:       ldd     sp_rec          ; (its number: floor 2f + side)
                 subb    6,x
 spn_f1:         staa    ps_lo
                 stab    ps_k
-spn_b1:         jsr     rnd             ; (one, not red)
+spn_b1:         jsr     rnd             ; (one, not red, on its stretch)
                 andb    #3
                 cmpb    ps_k
                 bcc     spn_b1
@@ -1153,6 +1164,21 @@ spn_b1:         jsr     rnd             ; (one, not red)
                 jsr     d_bit
                 anda    0,x
                 bne     spn_b1
+                ldaa    ds_f
+                ldab    #8
+                mul
+                addd    #hb_dx
+                addb    ds_d
+                adca    #0
+                std     sp_s
+                ldx     sp_s
+                ldaa    0,x
+                inca
+                ldx     sp_rec
+                cmpa    S_XMIN,x
+                bcs     spn_b1
+                cmpa    S_XMAX,x
+                bhi     spn_b1
                 ldaa    ds_f            ; (its x: the door's, +1, on its
                 ldab    #8              ; ... stretch)
                 mul
@@ -1425,7 +1451,10 @@ sbf_r:          rts
 JUMP_T          equ     20              ; (updates of a jump: up 12 lines)
 JUMP_H          equ     12
 AIM_HOLD        equ     10              ; (updates it stays after it fires)
-spies_move:     tst     sp_cool         ; (one out lately: none other yet)
+spies_move:     tst     safe_t          ; (our floor free of enemies a while)
+                beq     smv_s0
+                dec     safe_t
+smv_s0:         tst     sp_cool         ; (one out lately: none other yet)
                 beq     smv_c0
                 dec     sp_cool
 smv_c0:         clr     us_shots        ; (any of our shots flying?)
@@ -1524,6 +1553,7 @@ sm_nj:          ldaa    S_FT,x          ; aiming: stopped, gun out (the last
                 bhi     sm_a0
                 ldaa    #$FF
 sm_a0:          staa    S_DIR,x
+                jsr     sp_burst        ; (its burst: 1 to 3 shots)
                 jsr     rnd             ; (crouched for it, by the level's
                 ldx     sp_rec          ; ... chance: a low shot)
                 cmpa    d_duck
@@ -1551,6 +1581,7 @@ sm_a2:          dec     S_FT,x          ; (the shot: AIM_HOLD updates
                 cmpa    #AIM_HOLD
                 bne     sm_a3
                 jsr     fire
+                jsr     sp_bnext        ; (more of its burst: again soon)
                 ldx     sp_rec
 sm_a3:          tst     S_FT,x          ; (done: the next time, the level's
                 bne     sm_a4           ; ... wait and an aim)
@@ -1616,6 +1647,46 @@ smv_nx:         ldx     sp_rec
                 beq     smv_r
                 jmp     smv_b1
 smv_r:          jmp     shots_move
+
+; sp_burst: enemy sp_rec's aim begun: its burst, 0-2 shots after the
+; first, at random (as ours: three in flight at most, fire's rule)
+SHOT_GAP        equ     6               ; (updates between a burst's shots:
+                                        ; ... AIM_HOLD + it within d_aim)
+sp_burst:       jsr     rnd
+                lsra
+                lsra
+                lsra
+                lsra
+                lsra
+                lsra
+                cmpa    #3
+                beq     sp_burst
+                psha
+                bsr     sp_bx
+                pula
+                staa    0,x
+                rts
+; sp_bx: X = enemy sp_rec's burst count (sp_bur)
+sp_bx:          ldd     sp_rec
+                subd    #spies
+                lsrd
+                lsrd
+                lsrd
+                lsrd
+                addd    #sp_bur
+                std     sp_s
+                ldx     sp_s
+                rts
+; sp_bnext: a shot of enemy sp_rec's burst fired: more to come, its
+; count to the shot set back SHOT_GAP
+sp_bnext:       bsr     sp_bx
+                tst     0,x
+                beq     sbn_r
+                dec     0,x
+                ldx     sp_rec
+                ldaa    #AIM_HOLD+SHOT_GAP
+                staa    S_FT,x
+sbn_r:          rts
 
 ; sm_dodge: enemy sp_rec walking: one of our shots on its floor coming
 ; at it, just near enough (a chest shot: d_rcr pixels, a low one:
@@ -1803,11 +1874,7 @@ sht_b1:         stx     h_rec
                 bcc     sht_nx
                 ldx     h_rec
                 clr     H_ON,x
-                ldaa    hits
-                adda    #1
-                daa
-                staa    hits
-                inc     hits_d
+                jsr     p_die
                 bra     sht_nx
 sht_ours:       ldx     sp_first        ; ours: an enemy near the view?
                 cpx     sp_last
@@ -2788,7 +2855,10 @@ pm_f0f:         cmpa    #3
                 bne     pm_f0g
                 jmp     pm_inside
 pm_f0g:         jmp     pm_floor
-pm_car:         jsr     car0_at         ; in the elevator
+pm_car:         tst     p_fall          ; in the elevator (dead: the wait)
+                beq     pmc_al
+                jmp     p_falling
+pmc_al:         jsr     car0_at
                 ldab    joy             ; (facing: A, S)
                 bitb    #J_LEFT
                 beq     pmc_f1
@@ -3262,15 +3332,7 @@ pr_f0:          ldx     #plr
                 beq     pr_sqd
                 jmp     pm_pose
 pr_sqd:         inc     p_sq            ; (the car still stopped)
-                ldaa    #2
-                staa    p_fall
-                ldaa    #FALL_WAIT
-                staa    p_dtime
-                ldaa    hits
-                adda    #1
-                daa
-                staa    hits
-                inc     hits_d
+                jsr     p_die
                 jmp     pm_pose
 pr_f0a:         tst     S_JT,x          ; (a jump: up and down again)
                 beq     pr_f1
@@ -3458,15 +3520,7 @@ tc_f1:          cmpa    #TOUCH_X+1
 tc_nx:          ldab    #SREC
                 abx
                 bra     tc_b1
-tc_dead:        ldaa    #2
-                staa    p_fall
-                ldaa    #FALL_WAIT
-                staa    p_dtime
-                ldaa    hits
-                adda    #1
-                daa
-                staa    hits
-                inc     hits_d
+tc_dead:        jmp     p_die
 tc_r:           rts
 
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
@@ -3652,7 +3706,8 @@ p_level:        jsr     car0_at
 plv_no:         clc
                 rts
 
-pld_fall:       ldaa    #1
+pld_fall:       jsr     rs_calc         ; (we come back where we fell from)
+                ldaa    #1
                 staa    p_fall
                 staa    p_snap
                 clr     p_fv
@@ -3714,61 +3769,267 @@ pfl_f3:         ldd     plr+S_ROW       ; ... down, to a basement unseen;
                 ldaa    #8
 pfl_f4:         staa    plr+S_POSE
                 jmp     pm_end
-pfl_hit:        ldaa    #2              ; fallen: counted (for now, a hit),
-                staa    p_fall          ; ... a moment
-                ldaa    #FALL_WAIT
-                staa    p_dtime
-                ldaa    hits
-                adda    #1
-                daa
-                staa    hits
-                inc     hits_d
+pfl_hit:        jsr     p_die           ; fallen: dead
                 jmp     pm_end
-pfl_dead:       dec     p_dtime
-                beq     pfl_new
-                jmp     pm_end
-pfl_new:        jsr     p_again
+pfl_dead:       jsr     p_dying
                 jmp     pm_end
 
-; p_again: the next of us: in the center car at the top, waiting; the
-; view at the top, everything drawn again (the enemies as they were,
-; the shots gone)
-p_again:        clr     p_fall
+; p_die: we're dead (shot, touched, scrunched, fallen): where we'll come
+; back worked out (a fall's, when it began), a moment's wait (a collapse
+; and a blink, or a fall's end and a blink), the car we're in or on
+; staying
+DIE_T           equ     45              ; (updates dead, then back)
+SAFE_T          equ     90              ; (updates our floor's free of enemies)
+p_die:          ldaa    p_fall
+                cmpa    #2
+                beq     pdi_r
+                clr     p_dk            ; (falling: where we come back's
+                tsta                    ; ... known; no collapse)
+                bne     pdi_f1
+                inc     p_dk
+                jsr     rs_calc
+pdi_f1:         ldaa    #2
+                staa    p_fall
+                ldaa    #DIE_T
+                staa    p_dtime
+                clr     plr+S_JT
+                clr     p_st
+pdi_r:          rts
+
+; p_dying: dead, the wait: shot or touched, a collapse (crouched),
+; staying so (in a car: the rider blinks); then back
+p_dying:        dec     p_dtime
+                bne     pdy_f1
+                jmp     p_regen
+pdy_f1:         ldaa    p_dtime
+                cmpa    #DIE_T-12
+                bcs     pdy_bl
+                tst     p_dk            ; (the collapse)
+                beq     pdy_r
+                ldaa    #1
+                staa    plr+S_DT
+                ldaa    #2
+                tst     plr+S_DIR
+                bpl     pdy_c1
+                ldaa    #9
+pdy_c1:         staa    plr+S_POSE
+pdy_r:          rts
+pdy_bl:         tst     p_mode          ; (in a car: the rider blinks, off
+                bne     pdy_r           ; ... 4 updates, on 4; on a floor or
+                ldx     p_car           ; ... a roof we stay collapsed: a
+                ldab    #1              ; ... blink there costs too much,
+                anda    #4              ; ... an enemy over us)
+                beq     pdy_b1
+                clrb
+pdy_b1:         cmpb    13,x
+                beq     pdy_r
+                stab    13,x
+                inc     c0_force
+                rts
+
+; rs_calc: where we'd come back if dead now: the nearest floor, on our
+; side of the center shaft (on a floor: where we are, off any shaft's
+; edge; in a car or on its roof: the floor nearest it, beside its shaft;
+; a side shaft's: its inner side)
+rs_calc:        ldaa    p_mode
+                cmpa    #1
+                bne     rsc_car
+                ldaa    p_fl            ; (on a floor: there)
+                staa    rs_fl
+                ldaa    plr+S_X
+                staa    rs_x
+                jsr     p_inshaft       ; (over a shaft's edge: off it)
+                bcc     rsc_r
+                ldaa    plr+S_X
+                cmpa    p_px
+                bcs     rsc_lt
+                bra     rsc_rt
+rsc_car:        ldd     plr+S_ROW       ; (our row: on a roof ours, in a car
+                tst     p_mode          ; ... the rider's)
+                bne     rsc_f1
+                ldx     p_car
+                ldd     0,x
+                addd    #CAR_H-2-32
+rsc_f1:         subd    #HB_TOP+SPY_ROW-HB_FLOOR_H/2
+                bpl     rsc_f2
+                ldd     #0
+rsc_f2:         clr     rs_fl           ; (the nearest floor)
+rsc_b1:         subd    #HB_FLOOR_H
+                bcs     rsc_f3
+                inc     rs_fl
+                bra     rsc_b1
+rsc_f3:         ldaa    rs_fl
+                cmpa    #NFLOORS
+                bcs     rsc_f4
+                ldaa    #NFLOORS-1
+rsc_f4:         ldx     p_car           ; (a side shaft: its floors, its
+                cpx     #cars           ; ... inner side)
+                beq     rsc_c
+                cmpa    #SIDE_F
+                bcc     rsc_f5
+                ldaa    #SIDE_F
+rsc_f5:         staa    rs_fl
+                cpx     #cars+CREC
+                beq     rsc_rt
+                bra     rsc_lt
+rsc_c:          staa    rs_fl           ; (the center: our side; in the
+                ldaa    plr+S_X         ; ... middle, the way we face)
+                suba    p_rx
+                bhi     rsc_rt
+                bcs     rsc_lt
+                tst     plr+S_DIR
+                bpl     rsc_rt
+rsc_lt:         ldaa    p_px            ; (beside the shaft, left)
+                suba    #10
+                staa    rs_x
+                rts
+rsc_rt:         ldaa    p_px            ; (right)
+                adda    #18
+                staa    rs_x
+rsc_r:          rts
+
+; p_regen: back, where rs_calc said: standing on that floor; the car we
+; were in empty (its counts set from its place: it goes on); that floor's
+; enemies gone a while (SAFE_T at least: out of doors again, maybe,
+; after), their shots there gone; the view to us
+p_regen:        tst     p_mode          ; (a car we were in: empty)
+                bne     prg_f1
+                ldx     p_car
+                clr     13,x
+                inc     c0_force
+                jsr     c_resync
+prg_f1:         ldaa    #1
+                staa    p_mode
+                staa    p_snap          ; (our figure off where it was)
+                clr     p_fall
+                clr     p_sq
+                clr     p_hid
+                clr     p_st
+                clr     plr+S_DT
+                clr     plr+S_JT
+                ldaa    rs_fl
+                staa    p_fl
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #HB_TOP+SPY_ROW
+                std     plr+S_ROW
+                ldaa    rs_x
+                staa    plr+S_X
+                jsr     p_stand
+                ldaa    rs_fl           ; (its enemies: gone a while)
+                staa    safe_fl
+                ldaa    #SAFE_T
+                staa    safe_t
+                ldaa    rs_fl
+                ldab    #2*SREC
+                mul
+                addd    #spies
+                std     sp_rec
+                jsr     prg_foe
+                ldd     sp_rec
+                addd    #SREC
+                std     sp_rec
+                jsr     prg_foe
+                ldaa    rs_fl           ; (their shots on it: gone)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #HB_TOP
+                std     sk_l
                 ldx     #shots
-pa_b1:          clr     H_ON,x
-                clr     H_OK,x
-                ldab    #HREC
+prg_b1:         tst     H_ON,x
+                beq     prg_n1
+                ldaa    H_OWN,x
+                cmpa    #$FF
+                beq     prg_n1
+                ldd     H_ROW,x
+                subd    sk_l
+                bcs     prg_n1
+                subd    #HB_FLOOR_H
+                bcc     prg_n1
+                clr     H_ON,x
+prg_n1:         ldab    #HREC
                 abx
                 cpx     #shots+NPOOL*HREC
-                bne     pa_b1
-                ldx     #spies
-pa_b2:          clr     S_OK,x
-                ldab    #SREC
-                abx
-                cpx     #spies+NSPY*SREC
-                bne     pa_b2
-                ldx     #car_init       ; (the center car as it began)
-                stx     c_src
-                ldx     #cars
-                stx     c_dst
-pa_b3:          ldx     c_src
-                ldaa    0,x
-                inx
-                stx     c_src
-                ldx     c_dst
-                staa    0,x
-                inx
-                stx     c_dst
-                cpx     #cars+CREC
-                bne     pa_b3
-                clr     cars+CREC+8     ; (the side cars drawn anew)
-                clr     cars+2*CREC+8
-                ldd     #VT0
-                std     vt
+                bne     prg_b1
+                ldd     plr+S_ROW       ; (the view: us on it, else the
+                subd    vt              ; ... three floors with us)
+                bcs     prg_v
+                subd    #VIEW-SPY_H
+                bls     prg_r
+prg_v:
+prg_v2:         ldaa    rs_fl           ; (VT0 + 3 floors a view)
+                ldab    #3
+                stab    sk_l
+                clrb
+prg_v3:         suba    sk_l
+                bcs     prg_v4
+                incb
+                bra     prg_v3
+prg_v4:         ldaa    #STEP_VIEW
+                mul
+                addd    #VT0
+                std     sk_l
+                subd    #MAX_TOP
+                bls     prg_v5
+                ldd     #MAX_TOP
+                std     sk_l
+prg_v5:         ldd     sk_l
                 std     vt_to
-                ldaa    #1
-                staa    first
-                jmp     player_init
+prg_r:          rts
+prg_foe:        ldx     sp_rec          ; (one: alive, it leaves; to come
+                tst     S_DIR,x         ; ... back, not before SAFE_T)
+                beq     pfo_r
+                ldaa    S_POSE,x
+                cmpa    #$FF
+                beq     pfo_f1
+                staa    S_POSE,x
+                ldaa    #$FF
+                staa    S_POSE,x
+                bra     pfo_f2
+pfo_f1:         ldaa    S_WT,x
+                cmpa    #SAFE_T
+                bcc     pfo_r
+pfo_f2:         jsr     rnd
+                ldx     sp_rec
+                anda    #63
+                adda    #SAFE_T
+                staa    S_WT,x
+pfo_r:          rts
+
+; c_resync: car p_car's counts from its place (steered, they're not kept
+; between floors): the floor it left, the lines to the next, its way
+c_resync:       ldx     p_car
+                ldd     0,x
+                subd    #CAR_Y0
+                clr     sk_l
+crs_b1:         subd    #HB_FLOOR_H
+                bcs     crs_f1
+                inc     sk_l
+                bra     crs_b1
+crs_f1:         addd    #HB_FLOOR_H     ; (B: lines past floor sk_l)
+                tstb
+                bne     crs_f2
+                ldaa    sk_l            ; (at a floor: a pause there)
+                staa    5,x
+                ldaa    #HB_FLOOR_H
+                staa    4,x
+                ldaa    12,x
+                staa    3,x
+                rts
+crs_f2:         clr     3,x
+                tst     2,x
+                bne     crs_up
+                negb                    ; (down: from floor sk_l, the rest)
+                addb    #HB_FLOOR_H
+                stab    4,x
+                ldaa    sk_l
+                staa    5,x
+                rts
+crs_up:         stab    4,x             ; (up: from the floor below)
+                ldaa    sk_l
+                inca
+                staa    5,x
+                rts
 
 ; p_rider: our car's art: us in it facing our way (car_tab 1 right,
 ; 4 left); changed: drawn anew
@@ -3923,11 +4184,9 @@ pd_us:          ldx     #plr
                 ldx     #plr
                 staa    S_POSE,x
 pd_us1:
-                ldaa    p_mode          ; (in a car, or inside a door: not
-                beq     pd_off          ; ... drawn; drawn before: taken off)
-                cmpa    #3
-                bne     pd_go
-                tst     p_hid
+                ldaa    p_mode          ; (in a car, inside a door, or a
+                beq     pd_off          ; ... blink's off: not drawn; drawn
+                tst     p_hid           ; ... before: taken off)
                 beq     pd_go
 pd_off:         tst     S_OK,x
                 beq     pd_r
@@ -3938,6 +4197,12 @@ pd_off:         tst     S_OK,x
                 jsr     spy_draw
                 pula
                 staa    plr+S_POSE
+                tst     p_mode          ; (on a floor: the enemies next to
+                beq     pd_r            ; ... where we were laid over again:
+                ldaa    #1              ; ... taking us off wrote their
+                staa    plr+S_OK        ; ... bytes; near_us by where we
+                bsr     pd_lay          ; ... were drawn)
+                clr     plr+S_OK
 pd_r:           rts
 pd_go:          tst     p_force         ; (an enemy drew next to us: we're
                 beq     pd_g1           ; ... drawn again)
@@ -3948,7 +4213,7 @@ pd_g1:          clr     sp_drew
                 jsr     spy_draw
                 tst     sp_drew         ; (we drew: the enemies next to us
                 beq     pd_r2           ; ... laid over again, on top: our
-                ldx     sp_first        ; ... window wrote their bytes)
+pd_lay:         ldx     sp_first        ; ... window wrote their bytes)
                 cpx     sp_last
                 beq     pd_r2
 pd_b1:          stx     sp_rec
@@ -4260,9 +4525,11 @@ cars_move:      ldx     #cars
 cmv_b1:         stx     c_rec
                 jsr     car_load
                 cpx     p_car           ; (our car with us in it:
-                bne     cmv_f1          ; ... ours to steer)
-                tst     p_mode
+                bne     cmv_f1          ; ... ours to steer; dead in it,
+                tst     p_mode          ; ... it stays)
                 bne     cmv_f1
+                tst     p_fall
+                bne     cmv_f2
                 jsr     car_ctl
                 bra     cmv_f2
 cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
