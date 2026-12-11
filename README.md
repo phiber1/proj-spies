@@ -38,6 +38,14 @@ walking, ducking, jumping and shooting; and you.
 - The shafts go on down past the ground floor: a fall there is a long
   one.
 
+- The red doors: stand over one's knob and press W (no jump): the door
+  opens and you go in, out of harm's way; a moment later you come back
+  out and the door is blue, done. All of them are needed (the level's
+  end is to come). Blue doors can't be entered.
+- Enemies shoot, jump and crouch only when you're on their floor; else
+  they patrol. Shoot one and, a few moments later, another may come
+  out of a blue door there.
+
 A fall or a scrunch (for now) counts as a hit and starts you again at
 the top. The top floor, where you begin, has no enemies at first.
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the

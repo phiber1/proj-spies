@@ -275,8 +275,8 @@ def main():
         print("                fcb     " + ",".join(f"${v:02X}" for v in p))
     print(f"NFLOORS         equ     {NFLOORS}")
     print(f"DOOR_LINES      equ     {DOOR}")
-    print(f"NSLOT           equ     10  ; (floors with secret doors at most: their")
-    print(f"                                ; ... door lines made at run time)")
+    print(f"NSLOT           equ     {NFLOORS}  ; (a slot a floor: its door lines made at")
+    print(f"                                ; ... run time: secret, open, done doors)")
     print(f"HB_SLOT0        equ     {len(pats)}  ; (the first's pattern number)")
     print(f"KNOB_ROW        equ     {KNOB_ROW}  ; (the door rows' row with the knobs)")
     print(f"KNOB_DY         equ     {WALL + FRAME + KNOB_ROW - SPY_ROW}  ; (it, rows below a figure's top)")
@@ -299,6 +299,10 @@ def main():
             for x in range(d + 1, d + DOOR_W - 1):
                 m[x // 4 - b0] |= 3 << (2 * (3 - x % 4))
             print(f"                fcb     {b0}, ${m[0]:02X}, ${m[1]:02X}, ${m[2]:02X}")
+    print("hb_dx:                           ; each floor (8 a floor): its doors' left pixels")
+    for f in range(NFLOORS):
+        ds = doors(f)
+        print("                fcb     " + ", ".join(str(v) for v in ds + [0] * (8 - len(ds))))
     print(f"SPY_ROW         equ     {SPY_ROW}")
     print(f"SPY_H           equ     {SPY_H}")
     print("hb_walk:                         ; each floor: an enemy's x range on the")
@@ -336,7 +340,7 @@ def main():
     print("hb_pp:                           ; each pattern's place (then the slots')")
     for i in range(len(pats)):
         print(f"                fdb     hb_pats+{i * 32}")
-    for i in range(20):                 # (the slots, then their knob lines)
+    for i in range(2 * NFLOORS):        # (the slots, then their knob lines)
         print(f"                fdb     hb_slots+{i * 32}")
     print("hb_bnd:                          ; rows where the pattern changes")
     bnd = [r for r in range(1, len(rows)) if rows[r] != rows[r - 1]]
