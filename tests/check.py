@@ -45,7 +45,12 @@ def block(name):
     return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
             for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
 PATS, ART, US, DIE = block('hb_pats'), block('spy_art'), block('us_art'), block('die_art')
-CARS = [block('car_empty'), block('car_art'), block('car_shr'), block('car_shl'), block('car_artl')]   # (car_tab)
+def car_full(rider):                    # (a car's 58 rows: roof, inside, the rider's rows twice each, floor)
+    inside, white, r0 = block('car_int')[0], b'\xff' * 4, const('CAR_RR0')
+    rows = [white] * 2 + [inside] * (r0 - 2)
+    rows += [r for r in rider for _ in (0, 1)] if rider else [inside] * (2 * const('CAR_RRN'))
+    return rows + [inside] * (const('CAR_H') - 2 - len(rows)) + [white] * 2
+CARS = [car_full(None)] + [car_full(block(n)) for n in ('car_art', 'car_shr', 'car_shl', 'car_artl')]   # (car_tab)
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
 HB_TOP, FLOOR_H = const('HB_TOP'), const('HB_FLOOR_H')
 VIEW = 176

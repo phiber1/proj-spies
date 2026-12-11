@@ -356,14 +356,18 @@ def main():
     print(f"SIDE_F          equ     {SIDE_F}  ; (their first floor)")
     print("car_int:                         ; an empty car's inside (its walls), 4 bytes:")
     print("                fcb     " + ",".join(f"${v:02X}" for v in car(False)[20]) + "  ; ... the same down its middle")
-    print("car_tab:                         ; the cars' art: empty, us (facing right),")
-    print("                fdb     car_empty, car_art, car_shr, car_shl, car_artl")
-    print("                                 ; ... us shooting right, left; us facing left")
-    for name, rider, pose in (("car_art", True, "walk2"), ("car_empty", False, "walk1"),
-                              ("car_shr", True, "shoot"), ("car_shl", True, "shootl"),
-                              ("car_artl", True, "walk2l")):
+    print("car_white:                       ; its roof's and floor's rows (white)")
+    print("                fcb     $FF,$FF,$FF,$FF")
+    r0 = CAR_H - 2 - 2 * len(SPY)
+    print(f"CAR_RR0         equ     {r0}  ; (the rider's rows: from here, two lines a row,")
+    print(f"CAR_RRN         equ     {len(SPY)}  ; ... this many; above them the inside,")
+    print( "                                 ; ... the roof's and floor's 2 rows white)")
+    print("car_tab:                         ; the riders (an empty car: none): us facing")
+    print("                fdb     0, car_art, car_shr, car_shl, car_artl")
+    print("                                 ; ... right, shooting right, left; facing left")
+    for name, pose in (("car_art", "walk2"), ("car_shr", "shoot"), ("car_shl", "shootl"), ("car_artl", "walk2l")):
         print(f"{name}:")
-        for r in car(rider, pose):
+        for r in car(True, pose)[r0:r0 + 2 * len(SPY):2]:
             print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("hb_pp:                           ; each pattern's place (then the slots')")
     for i in range(len(pats)):

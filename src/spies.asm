@@ -133,6 +133,11 @@ c_src           rmb     2
 c_rec           rmb     2               ; the car's record
 c_d             rmb     2
 c_dst           rmb     2
+c_dd            rmb     1               ; car_draw: its row drawn next, past
+c_de            rmb     1               ; ... the last drawn, the rows of a
+c_n             rmb     1               ; ... part, its 4 bytes
+c_w0            rmb     2
+c_w1            rmb     2
 scr             rmb     1               ; the scroll drew lines this update
 seed            rmb     2               ; the random numbers
 xs_t            rmb     2
@@ -2607,15 +2612,10 @@ row_mode:       ldab    sp_l
                 std     sp_rd
                 subd    #CAR_H
                 bcc     rm_dn
-                ldab    13,x
-                aslb
-                ldx     #car_tab
-                abx
-                ldd     sp_rd
-                asld
-                asld
-                addd    0,x
-                std     sp_ra
+                ldab    13,x            ; (its row's 4 bytes)
+                ldaa    sp_rd+1
+                jsr     c_row
+                stx     sp_ra
                 ldaa    #3
                 staa    sp_rm
                 rts
@@ -4923,49 +4923,189 @@ cd_nx:          inc     c_l
                 ldaa    c_l
                 cmpa    c_hi
                 bcs     cd_b1
-cd_draw:        ldd     vt              ; its lines: the art pulled off
-                std     c_cv            ; ... the stack (interrupts off)
+cd_draw:        ldd     vt              ; its lines: roof, inside, rider
+                std     c_cv            ; ... (two lines a row), floor
                 ldd     c_nt
                 jsr     c_clip
                 bcs     cd_r
-                ldab    c_l
-                clra
-                subd    c_nt
-                aslb
-                aslb
-                std     c_t             ; (its art: car_tab by who's in it:
-                ldab    c_pad           ; ... empty, us, us shooting right,
-                aslb                    ; ... left)
-                ldx     #car_tab
-                abx
-                ldd     0,x
-                addd    c_t
-                subd    #1
-                std     c_src
+                ldab    c_l             ; (its rows: d .. de-1)
+                subb    c_nt+1
+                stab    c_dd
+                ldab    c_hi
+                subb    c_nt+1
+                stab    c_de
                 jsr     c_dest
-                ldaa    c_hi
-                suba    c_lo
-                staa    c_l             ; (the lines to draw)
-                ldx     c_dst
-                sei
-                sts     cl_s
-                lds     c_src
-cd_b2:          pula
-                pulb
-                std     0,x
-                pula
-                pulb
-                std     2,x
-                ldab    #ROW_BYTES
-                abx
-                dec     c_l
-                bne     cd_b2
-                lds     cl_s
-                cli
+                ldaa    #2              ; (the roof: white)
+                jsr     cd_len
+                ldx     #car_white
+                jsr     cd_fill
+                ldaa    #CAR_RR0        ; (the inside, down to the rider)
+                jsr     cd_len
+                ldx     #car_int
+                jsr     cd_fill
+                ldaa    #CAR_RR0+2*CAR_RRN ; (the rider: its rows, or the
+                jsr     cd_len          ; ... inside, empty)
+                ldab    c_pad
+                bne     cd_rid
+                ldx     #car_int
+                jsr     cd_fill
+                bra     cd_flr
+cd_rid:         jsr     cd_rider
+cd_flr:         ldaa    #CAR_H          ; (the floor: white)
+                jsr     cd_len
+                ldx     #car_white
+                jsr     cd_fill
 cd_r:           ldd     c_nt
                 std     c_ot
                 ldaa    #1
                 staa    c_ok
+                rts
+
+; cd_len: A = a part's end row: c_n = its rows from c_dd (to it, or to
+; the car's end drawn, c_de; none if past)
+cd_len:         cmpa    c_de
+                bls     cdl_f1
+                ldaa    c_de
+cdl_f1:         suba    c_dd
+                bcc     cdl_f2
+                clra
+cdl_f2:         staa    c_n
+                rts
+; cd_fill: X = 4 bytes: on c_n lines from c_dst (c_dd, c_dst on)
+cd_fill:        ldaa    c_n
+                beq     cdf_r
+                adda    c_dd
+                staa    c_dd
+                ldd     0,x
+                std     c_w0
+                ldd     2,x
+                std     c_w1
+                ldx     c_dst
+cdf_b1:         ldd     c_w0
+                std     0,x
+                ldd     c_w1
+                std     2,x
+                ldab    #ROW_BYTES
+                abx
+                dec     c_n
+                bne     cdf_b1
+                stx     c_dst
+cdf_r:          rts
+; cd_rider: c_n lines of the rider (car_tab by c_pad) from row c_dd:
+; each art row on two lines (a pair at a time pulled off the stack,
+; interrupts off; a lone line first or last)
+cd_rider:       tst     c_n
+                beq     cdf_r
+                ldab    c_pad
+                aslb
+                ldx     #car_tab
+                abx
+                ldx     0,x
+                ldaa    c_dd            ; (its row: (d - CAR_RR0) / 2)
+                suba    #CAR_RR0
+                psha
+                lsra
+                asla
+                asla
+                tab
+                abx
+                stx     c_src
+                pula
+                lsra                    ; (odd: a pair's second line alone)
+                bcc     cri_f1
+                jsr     cri_one
+cri_f1:         ldaa    c_n             ; (the pairs)
+                lsra
+                beq     cri_f2
+                staa    c_l
+                ldx     c_src
+                dex
+                stx     c_src
+                ldx     c_dst
+                sei
+                sts     cl_s
+                lds     c_src
+cri_b1:         pula
+                pulb
+                std     0,x
+                std     ROW_BYTES,x
+                pula
+                pulb
+                std     2,x
+                std     ROW_BYTES+2,x
+                ldab    #2*ROW_BYTES
+                abx
+                dec     c_l
+                bne     cri_b1
+                sts     c_src
+                lds     cl_s
+                cli
+                stx     c_dst
+                ldx     c_src
+                inx
+                stx     c_src
+                ldaa    c_n
+                anda    #$FE
+                adda    c_dd
+                staa    c_dd
+                ldaa    c_n
+                anda    #1
+                staa    c_n
+cri_f2:         tst     c_n             ; (a lone line last)
+                beq     cdf_r
+cri_one:        ldx     c_src           ; (one line of row c_src: then the
+                ldd     0,x             ; ... next row's, if a pair's first)
+                std     c_w0
+                ldd     2,x
+                ldx     c_dst
+                std     2,x
+                ldd     c_w0
+                std     0,x
+                ldab    #ROW_BYTES
+                abx
+                stx     c_dst
+                ldaa    c_dd
+                inca
+                staa    c_dd
+                dec     c_n
+                suba    #CAR_RR0        ; (that line a row's second: the
+                lsra                    ; ... next row's next)
+                bcs     cri_r
+                ldx     c_src
+                inx
+                inx
+                inx
+                inx
+                stx     c_src
+cri_r:          rts
+
+; c_row: A = a car's row (0 .. CAR_H-1), B = its rider (car_tab): X = its
+; 4 bytes (roof, floor: white; the rider's rows; else its inside)
+c_row:          cmpa    #2
+                bcs     crw_w
+                cmpa    #CAR_H-2
+                bcc     crw_w
+                cmpa    #CAR_RR0
+                bcs     crw_i
+                cmpa    #CAR_RR0+2*CAR_RRN
+                bcc     crw_i
+                tstb
+                beq     crw_i
+                suba    #CAR_RR0
+                lsra
+                asla
+                asla
+                psha
+                aslb
+                ldx     #car_tab
+                abx
+                ldx     0,x
+                pulb
+                abx
+                rts
+crw_i:          ldx     #car_int
+                rts
+crw_w:          ldx     #car_white
                 rts
 
 ; c_clip: D = the car's top line (signed): c_lo .. c_hi-1 its lines on
@@ -5472,13 +5612,8 @@ pm_f2:          ldx     pr_e
                 beq     pm_f3
                 ldab    #4
 pm_f3:          stab    2,x
-                ldd     pr_t            ; (the art's base: car_art - 4 * top)
-                asld
-                asld
-                std     pr_v
-                ldd     #car_art
-                subd    pr_v
-                std     3,x
+                clr     3,x             ; (the art's place: not used)
+                clr     4,x
                 ldab    #5
                 abx
                 stx     pr_e
