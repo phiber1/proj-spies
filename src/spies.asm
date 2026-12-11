@@ -1176,6 +1176,8 @@ ts_r:           rts
 ; of its side's group (one at random, not red): the door opens, it
 ; stands in it, walking off a way at random; the door closes after
 DOOR_T          equ     24              ; (updates a door stays open)
+ENEMY_DIE       equ     15              ; (updates a shot enemy's crouched,
+                                        ; ... dying)
 SPAWN_GAP       equ     30              ; (updates between enemies coming out)
 sp_spawn:       ldd     sp_rec          ; (its number: floor 2f + side)
                 subd    #spies
@@ -1568,7 +1570,22 @@ smv_al:
                 bcc     smv_f0
 smv_skip:       jmp     smv_nx
 smv_f0:         ldx     sp_rec
-                ldd     p_ref           ; (not on our floor: it patrols, no
+                ldaa    S_DT,x          ; (dying: a moment crouched, then
+                bpl     smv_lv          ; ... gone: in a while maybe another
+                deca                    ; ... out of a door there)
+                staa    S_DT,x
+                cmpa    #$80
+                bne     smv_dg
+                ldaa    #$FF
+                staa    S_POSE,x
+                clr     S_DT,x
+                jsr     rnd
+                ldx     sp_rec
+                andb    #127
+                addb    #60
+                stab    S_WT,x
+smv_dg:         jmp     smv_nx
+smv_lv:         ldd     p_ref           ; (not on our floor: it patrols, no
                 subd    S_ROW,x         ; ... more: no shots, no jump, no
                 addd    #HB_FLOOR_H/2-1 ; ... duck; its count held short of
                 bmi     sm_off          ; ... its aim, a jump under way done)
@@ -1939,22 +1956,25 @@ sht_b2:         stx     sp_rec
                 beq     sht_n2
                 tst     S_OK,x
                 beq     sht_n2
+                tst     S_DT,x          ; (dying: shots go by)
+                bmi     sht_n2
                 ldaa    S_POSE,x
                 cmpa    #$FF
                 beq     sht_n2
                 jsr     fig_box
                 jsr     box_hit
                 bcc     sht_n2
-                ldx     #p100           ; (hit: 100; gone; the shot too; in
-                jsr     add_pts         ; ... a while, maybe another out of a
-                ldx     sp_rec          ; ... door there)
-                ldaa    #$FF
-                staa    S_POSE,x
-                jsr     rnd
-                ldx     sp_rec
-                andb    #127
-                addb    #60
-                stab    S_WT,x
+                ldx     #p100           ; (hit: 100; it drops dying (a crouch
+                jsr     add_pts         ; ... a moment), then it's gone; the
+                ldx     sp_rec          ; ... shot too)
+                ldaa    #2
+                tst     S_DIR,x
+                bpl     sht_d1
+                ldaa    #9
+sht_d1:         staa    S_POSE,x
+                ldaa    #$80+ENEMY_DIE
+                staa    S_DT,x
+                clr     S_JT,x
                 ldx     h_rec
                 clr     H_ON,x
                 bra     sht_nx
@@ -3778,6 +3798,8 @@ tc_b1:          cpx     sp_last
                 ldaa    S_POSE,x
                 cmpa    #$FF
                 beq     tc_nx
+                tst     S_DT,x          ; (dying: no harm)
+                bmi     tc_nx
                 ldd     S_ROW,x         ; (its floor ours?)
                 subd    plr+S_ROW
                 bne     tc_nx
