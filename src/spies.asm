@@ -3006,8 +3006,15 @@ p_enter:        ldaa    p_fl
                 jsr     p_stand
                 jmp     pm_end
 
-; pm_inside: in a red door (p_enter's phases)
-pm_inside:      dec     p_tm
+; pm_inside: in a red door (p_enter's phases; inside, Z comes out at
+; once)
+pm_inside:      ldaa    p_ph            ; (inside, Z: out now, not waiting)
+                cmpa    #2
+                bne     pin_t
+                ldab    joy
+                bitb    #J_DOWN
+                bne     pin_go
+pin_t:          dec     p_tm
                 beq     pin_go
                 jmp     pm_end
 pin_go:         ldaa    p_dfl
