@@ -307,13 +307,10 @@ def main():
     print(f"SPY_H           equ     {SPY_H}")
     print("hb_walk:                         ; each floor: an enemy's x range on the")
     print("                                 ; ... left (min, max), on the right")
-    for f in range(NFLOORS):            # (floors 4-7: not over the side
-        m = margin(f)                   # ... shafts' columns, though no shaft
-        lo = (SIDES[0][1] if f >= SIDE_F else m) + 2    # ... there: a car at
-        rhi = (SIDES[1][0] if f >= SIDE_F else 128 - m) - 2 - 8   # ... floor 8
-        if f >= 4:                      # ... has its roof in floor 7's slab,
-            lo = max(lo, SIDES[0][1])   # ... and a figure's leaving lines
-            rhi = min(rhi, SIDES[1][0] - 9)  # ... (a scroll) would cut it)
+    for f in range(NFLOORS):
+        m = margin(f)
+        lo = (SIDES[0][1] if f >= SIDE_F else m) + 2
+        rhi = (SIDES[1][0] if f >= SIDE_F else 128 - m) - 2 - 8
         print(f"                fcb     {lo}, {SHAFT_L - 2 - 8}, {SHAFT_R + 2}, {rhi}")
     print("hb_span:                         ; each floor: a shot's x range (its 4")
     print("                                 ; ... pixels inside the building's sides)")

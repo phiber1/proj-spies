@@ -90,8 +90,9 @@ def model(vt, cars, spies, shots, rows, slots, us):
         cy, sb = cars[c*14]*256 + cars[c*14+1], cars[c*14+9]
         art = CARS[cars[c*14+13]]
         top = max(cy - vt, 2 - CAR_H)
+        st = HB_TOP + cars[c*14+10]*FLOOR_H - vt     # (nothing of it above its shaft's top)
         for r in range(CAR_H):
-            if 0 <= top + r < VIEW: exp[top+r][sb:sb+4] = art[r]
+            if max(0, st) <= top + r < VIEW: exp[top+r][sb:sb+4] = art[r]
     figs = [(us, US)] + [(spies[i*16:i*16+16], ART) for i in range(len(spies) // 16)]
     for s, art in figs:                 # (us, then the enemies over us)
         if not s[3] or not s[15]: continue
@@ -182,17 +183,19 @@ def t_screen():
 def t_cars():
     n = 900
     cmds = ['type:2'] + nofoes() + [f'until:{at("lp_end")}']   # (no enemies: shot dead in the car, its
-    for k in range(n): cmds += stick(RIDE, k) + [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42']   # ... rider blinks)
+    for k in range(n): cmds += stick(RIDE, k) + [f'until:{at("cars_draw")},1', 'mem:4200,5632', f'mem:{at("cars")},42',
+                                                 f'mem:{at("vt_old")},2']   # ... rider blinks)
     ms = mems(run(cmds))
     cut = 0
     for k in range(n):
-        scr, cr = ms[2*k], ms[2*k+1]
+        scr, cr, vo = ms[3*k], ms[3*k+1], ms[3*k+2]
         for c in range(3):
             rec = cr[c*14:c*14+14]
             if not rec[8]: continue
             ot = rec[6]*256 + rec[7]; ot -= 0x10000 if ot >= 0x8000 else 0
             art = CARS[rec[13]]
-            if any(0 <= ot + r < VIEW and scr[(ot+r)*32+rec[9]:(ot+r)*32+rec[9]+4] != art[r] for r in range(CAR_H)):
+            st = HB_TOP + rec[10]*FLOOR_H - (vo[0]*256 + vo[1])
+            if any(max(0, st) <= ot + r < VIEW and scr[(ot+r)*32+rec[9]:(ot+r)*32+rec[9]+4] != art[r] for r in range(CAR_H)):
                 cut += 1
     check('cars', cut == 0, f'{n} updates: {cut} times a car was cut just before its redraw')
 
@@ -277,9 +280,14 @@ def t_moves():
     t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'], {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               200, [('p_fall', 1)])
     touched = any(u[0][0] == 2 for u in t)
-    ok = up and across and went_in and done and jumped_after and roof and touched
+    plr = SYM['plr']                    # (put on floor 6 at x 80: right, past its doors to the wall)
+    t = trace(['type:2'] + nofoes() + [f'poke:{at("p_mode")},01', f'poke:{at("p_fl")},06', f'poke:{plr:04X},{52+56*6:04X}',
+              f'poke:{plr+2:04X},50', f'poke:{at("vt")},{364:04X}', f'poke:{at("vt_to")},{364:04X}'], {0: 0x08}, 40,
+              [('plr', 4)])
+    wide = max(u[0][2] for u in t) >= 104
+    ok = up and across and went_in and done and jumped_after and roof and touched and wide
     check('moves', ok, f'jump: up {up}, across {across}; red door: in {went_in}, done {done}, a jump after {jumped_after}; '
-          f'onto a roof {roof}; an enemy walking into us: dead {touched}')
+          f'onto a roof {roof}; an enemy walking into us: dead {touched}; past the doors to the wall {wide}')
 
 def t_death():
     """dead and back: a fall from floor 2 (back on floor 2, at the shaft's

@@ -210,6 +210,8 @@ top_pend        rmb     1               ; the top floor's enemy still to come
 p_lfl           rmb     1               ; on a car's roof: the floor it's level
                                         ; ... with
 ce_t            rmb     2               ; c_ends: scratch
+c_cv            rmb     2               ; c_clip: the view (old lines: the
+v_drawn         rmb     2               ; ... last drawn's, v_drawn), new
 ps_sl           rmb     1               ; ps_knob: the slot, its knob line,
 ps_ks           rmb     2               ; ... door line, the floor's knob
 ps_ds           rmb     2               ; ... and door lines
@@ -1522,7 +1524,7 @@ smv_f0:         ldx     sp_rec
                 addd    #HB_FLOOR_H/2-1 ; ... duck; its count held short of
                 bmi     sm_off          ; ... its aim, a jump under way done)
                 subd    #HB_FLOOR_H-1
-                bcs     sm_on
+                bcs     sm_onf
 sm_off:         tst     S_JT,x
                 beq     smo_f1
                 dec     S_JT,x
@@ -1535,6 +1537,10 @@ smo_f1:         clr     S_DT,x
                 jmp     smv_walk
 smo_f2:         staa    S_FT,x
                 jmp     smv_walk
+sm_onf:         ldaa    p_fall          ; (we're dead: it stands still, over
+                cmpa    #2              ; ... us maybe, till we're back)
+                bne     sm_on
+                jmp     smv_nx
 sm_on:          tst     S_JT,x          ; (jumping: on with it; its aim waits
                 beq     sm_nj           ; ... till it's down)
                 dec     S_JT,x
@@ -4561,7 +4567,7 @@ cmv_f2:         jsr     car_save
                 cpx     #cars+NCAR*CREC
                 bne     cmv_b1
                 rts
-cars_draw:      ldx     #cars
+cars_draw:      ldx     #cars           ; (then: the view they're drawn in)
 cdr_b1:         stx     c_rec
                 jsr     car_load
                 jsr     car_draw
@@ -4572,6 +4578,8 @@ cdr_b1:         stx     c_rec
                 cpx     #cars+NCAR*CREC
                 bne     cdr_b1
                 clr     c0_force
+                ldd     vt
+                std     v_drawn
                 rts
 car_load:       ldd     0,x
                 std     cy
@@ -4777,6 +4785,9 @@ cd_f00:         subd    c_ot            ; (the move on the screen; after a
 cd_dr:          jmp     cd_draw
 cd_r0:          jmp     cd_r
 cd_f0:          std     c_d             ; (the move: c_clip uses c_t)
+                ldd     v_drawn         ; (the old lines: in the last view)
+                std     c_cv
+                ldd     c_d
                 bmi     cd_up
                 subd    #CAR_H          ; (down by less than the car: the
                 bcc     cd_all          ; ... old top lines ot .. ot+d-1)
@@ -4825,8 +4836,10 @@ cd_nx:          inc     c_l
                 ldaa    c_l
                 cmpa    c_hi
                 bcs     cd_b1
-cd_draw:        ldd     c_nt            ; its lines: the art pulled off
-                jsr     c_clip          ; ... the stack (interrupts off)
+cd_draw:        ldd     vt              ; its lines: the art pulled off
+                std     c_cv            ; ... the stack (interrupts off)
+                ldd     c_nt
+                jsr     c_clip
                 bcs     cd_r
                 ldab    c_l
                 clra
@@ -4871,6 +4884,22 @@ cd_r:           ldd     c_nt
 ; c_clip: D = the car's top line (signed): c_lo .. c_hi-1 its lines on
 ; the view (c_l = c_lo); carry set if none
 c_clip:         std     c_t
+                pshb                    ; (lo: no higher than the shaft's
+                psha                    ; ... top: a car at its top floor
+                ldaa    c_fmin          ; ... has its roof in the slab above
+                ldab    #HB_FLOOR_H     ; ... the shaft, not drawn there: a
+                mul                     ; ... figure's lines there would cut
+                addd    #HB_TOP         ; ... it; in the view it's drawn in:
+                subd    c_cv            ; ... its old lines, the last's)
+                std     c_src
+                pula
+                pulb
+                subd    c_src
+                bpl     cc_f0
+                ldd     c_src
+                bra     cc_f0a
+cc_f0:          ldd     c_t
+cc_f0a:         tsta
                 bpl     cc_f1
                 ldd     #0
 cc_f1:          subd    #VIEW
@@ -5301,19 +5330,39 @@ pc_make:        clr     pc_n
                 ldx     #cars
 pm_b1:          stx     pr_c
                 tst     8,x             ; (drawn at all?)
-                beq     pm_nx
+                bne     pmx1
+                jmp     pm_nx
+pmx1:
+                ldaa    10,x            ; (lo: no higher than its shaft's
+                ldab    #HB_FLOOR_H     ; ... top, nor 0)
+                mul
+                addd    #HB_TOP
+                subd    vt_old
+                std     pr_s
                 ldd     6,x             ; (its top as drawn)
                 std     pr_t
-                bpl     pm_f1           ; (lo: no higher than 0)
+                subd    pr_s
+                bpl     pmk_f0
+                ldd     pr_s
+                bra     pmk_f0a
+pmk_f0:         ldd     pr_t
+pmk_f0a:        tsta
+                bpl     pm_f1
                 ldd     #0
 pm_f1:          subd    #VIEW
-                bcc     pm_nx           ; (below the view)
+                bcs     pmx2
+                jmp     pm_nx
+pmx2:           ; (below the view)
                 addd    #VIEW
                 stab    pr_a
                 ldd     pr_t            ; (hi: no lower than the view's)
                 addd    #CAR_H
-                bmi     pm_nx
-                beq     pm_nx
+                bpl     pmx3
+                jmp     pm_nx
+pmx3:
+                bne     pmx4
+                jmp     pm_nx
+pmx4:
                 std     pr_v
                 subd    #VIEW
                 bcs     pm_f2
@@ -5351,8 +5400,9 @@ pm_nx:          ldx     pr_c
                 ldab    #CREC
                 abx
                 cpx     #cars+NCAR*CREC
-                bne     pm_b1
-                rts
+                beq     pm_r
+                jmp     pm_b1
+pm_r:           rts
 
 ; cp_line: X = a pattern: to the line ending at cl_d (32 bytes pushed,
 ; the last first; interrupts off meanwhile, the stack being the screen).
