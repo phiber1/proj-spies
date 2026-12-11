@@ -44,7 +44,7 @@ def block(name):
     lines = SRC.split(name + ':')[1].splitlines()[1:]
     return [bytes(int(v.strip()[1:], 16) for v in l.split('fcb')[1].split(';')[0].split(','))
             for l in itertools.takewhile(lambda l: 'fcb' in l, lines)]
-PATS, ART, US = block('hb_pats'), block('spy_art'), block('us_art')
+PATS, ART, US, DIE = block('hb_pats'), block('spy_art'), block('us_art'), block('die_art')
 CARS = [block('car_empty'), block('car_art'), block('car_shr'), block('car_shl'), block('car_artl')]   # (car_tab)
 HB_ROWS, CAR_H, SPY_H = const('HB_ROWS'), const('CAR_H'), const('SPY_H')
 HB_TOP, FLOOR_H = const('HB_TOP'), const('HB_FLOOR_H')
@@ -77,7 +77,7 @@ results = []
 def check(name, ok, detail):
     results.append(ok); print(f'{"ok  " if ok else "FAIL"} {name}: {detail}'); sys.stdout.flush()
 
-def model(vt, cars, spies, shots, rows, slots, us):
+def model(vt, cars, spies, shots, rows, slots, us, dead=False):
     """the screen as it should be: the rows' patterns, the shafts'
     cables above their cars, the cars, the enemies as drawn, the shots"""
     P = PATS + [slots[i*32:i*32+32] for i in range(24)]
@@ -93,7 +93,7 @@ def model(vt, cars, spies, shots, rows, slots, us):
         st = HB_TOP + cars[c*14+10]*FLOOR_H - vt     # (nothing of it above its shaft's top)
         for r in range(CAR_H):
             if max(0, st) <= top + r < VIEW: exp[top+r][sb:sb+4] = art[r]
-    figs = [(us, US)] + [(spies[i*16:i*16+16], ART) for i in range(len(spies) // 16)]
+    figs = [(us, DIE if dead else US)] + [(spies[i*16:i*16+16], ART) for i in range(len(spies) // 16)]
     for s, art in figs:                 # (us, then the enemies over us)
         if not s[3] or not s[15]: continue
         ot = s[11]*256 + s[12]; ot -= 0x10000 if ot >= 0x8000 else 0
@@ -168,12 +168,12 @@ def t_screen():
         for k in range(n):
             cmds += stick(script, k) + [f'until:{at("lp_end")},1', 'mem:4200,5632', f'mem:{at("vt")},2', f'mem:{at("cars")},42',
                      f'mem:{at("spies")},384', f'mem:{at("shots")},{NPOOL*HREC}', f'mem:{at("hb_rows")},{HB_ROWS}',
-                     f'mem:{at("hb_slots")},768', f'mem:{at("plr")},16']
+                     f'mem:{at("hb_slots")},768', f'mem:{at("plr")},16', f'mem:{at("p_fall")},1', f'mem:{at("p_mode")},1']
         ms = mems(run(cmds))
         bad, first = 0, None
         for k in range(n):
-            scr, v, cars, spies, shots, rows, slots, us = ms[8*k:8*k+8]
-            exp = model(v[0]*256 + v[1], cars, spies, shots, rows, slots, us)
+            scr, v, cars, spies, shots, rows, slots, us, pf, pm = ms[10*k:10*k+10]
+            exp = model(v[0]*256 + v[1], cars, spies, shots, rows, slots, us, pf[0] == 2 and pm[0] != 0)
             wrong = [L for L in range(VIEW) if scr[L*32:L*32+32] != exp[L]]
             if wrong:
                 bad += 1
@@ -356,8 +356,10 @@ def t_cost():
             i += 3
         else: i += 1
     ups = [u for u in ups if len(u) == 6][30:]
-    still = [u[0xFE] for u in ups if u[0xFD] - u[0xFA] <= 2500]
-    scroll = [u[0xFE] for u in ups if u[0xFD] - u[0xFA] > 2500]
+    # (the redraw's part: 16 bits, wrapping on a whole screen's redraw (a reset after a death):
+    # that's a redraw too)
+    still = [u[0xFE] for u in ups if (u[0xFD] - u[0xFA]) & 0xFFFF <= 2500]
+    scroll = [u[0xFE] for u in ups if (u[0xFD] - u[0xFA]) & 0xFFFF > 2500]
     over = sum(1 for x in still if x > 29868)
     check('cost', over == 0, f'view still: avg {sum(still)//len(still)}, max {max(still)} ({over} over two frames); '
           f'scrolling: avg {sum(scroll)//len(scroll)}, max {max(scroll)}, '

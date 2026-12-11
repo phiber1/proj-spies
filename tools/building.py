@@ -180,13 +180,13 @@ def us(rows, crouched, left):
 US = {p: us(ENEMY[p], p.startswith(("duck", "dshoot")), p.endswith("l")) for p in POSES}
 
 
-def spy_art(art=ENEMY):
+def spy_art(art=ENEMY, poses=None):
     """each pose (POSES: 0 walk1, 1 walk2, 2 duck, 3 shoot right, 4 left,
     5 crouching right, 6 left; facing left: 7 walk1, 8 walk2, 9 duck), shift 0-3, row 0-15: over 12 pixels,
     each byte's mask (11: the background stays) then its art"""
     col = {"B": B, "O": O, "W": W}
     out = []
-    for pose in POSES:
+    for pose in poses or POSES:
         for sh in range(4):
             for row in art[pose]:
                 m = [3] * 12
@@ -231,17 +231,41 @@ def pack(px):
     return bytes(out)
 
 
+DIE = {                 # our death: flung (arms up, head back), then slumped
+    "flung": [          # ... (knees gone, head down): symmetric, either way
+        "O......O", ".B.WW.B.", ".BWWWWB.", "..WWWW..", "...WW...",
+        "..BBBB..", "..BBBB..", "..BBBB..", "..BBBB..", "..BBBB..",
+        "..BB.B..", ".BB..BB.", ".B....B.", "BB....BB", "B......B",
+        "OO....OO"],
+    "slump": ["........"] * 8 + [
+        "...WW...", "..WWWW..", ".BBWWBB.", "BBBBBBBB", "OBBBBBBO",
+        ".BB..BB.", "BB....BB", "B......B"],
+}
+DIE_POSES = ("flung", "slump")
+assert all(len(r) == 16 and all(len(x) == 8 for x in r)       # (16 rows of 8 pixels each)
+           for a in (ENEMY, DIE) for r in a.values())
+
+
 def art():
     """the enemies' art (build/spies_art.inc: in the low segment; ours is
     with the rest)"""
-    print("; spies_art.inc: made by tools/building.py art (the enemies' art)")
+    print("; spies_art.inc: made by tools/building.py art (the enemies' art, our")
+    print("; death's, the building's rows: in the low segment)")
     print("spy_art:                         ; pose, shift, row: mask, art x 3")
     for r in spy_art():
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("die_art:                         ; our death: flung, slumped (as spy_art)")
+    for r in spy_art(DIE, DIE_POSES):
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    rows = building()[2]
+    print("hb_rows:")
+    for i in range(0, len(rows), 16):
+        print("                fcb     " + ",".join(str(v) for v in rows[i:i + 16]))
 
 
-def main():
-    rnd = random.Random(7)
+def building():
+    """the building: its patterns, its rows' pattern numbers, each floor's
+    door rows (first row, door pattern, knob pattern)"""
     pats, index, rows = [], {}, []
 
     def use(px, n):
@@ -264,7 +288,11 @@ def main():
         floors.append((r0, index[pack(line(f, "door"))], index[pack(line(f, "knob"))]))
         use(line(f, "slab"), SLAB)
     use(line(0, "street"), STREET)
+    return pats, index, rows, floors
 
+
+def main():
+    pats, index, rows, floors = building()
     print("; spies_bld.inc: made by tools/building.py (the building, the car, the art)")
     print(f"HB_ROWS         equ     {len(rows)}")
     print(f"HB_NPAT         equ     {len(pats)}")
@@ -347,9 +375,6 @@ def main():
     for i in range(0, len(bnd), 12):
         print("                fdb     " + ",".join(str(v) for v in bnd[i:i + 12]))
     print("                fdb     $FFFF")
-    print("hb_rows:")
-    for i in range(0, len(rows), 16):
-        print("                fcb     " + ",".join(str(v) for v in rows[i:i + 16]))
 
 
 if __name__ == "__main__":

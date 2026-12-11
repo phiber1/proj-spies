@@ -416,6 +416,7 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 staa    nextt
                 ldd     FRC
                 std     t0
+                jsr     snd_frame       ; (a sound's step: an update each)
                 jsr     keys
                 jsr     key_r
                 jsr     key_l
@@ -3817,7 +3818,8 @@ pfl_dead:       jsr     p_dying
 ; back worked out (a fall's, when it began), a moment's wait (a collapse
 ; and a blink, or a fall's end and a blink), the car we're in or on
 ; staying
-DIE_T           equ     45              ; (updates dead, then back)
+DIE_T           equ     75              ; (updates dead (2.5 s), then back)
+DIE_F1          equ     DIE_T-10        ; (flung till then, then slumped)
 SAFE_T          equ     90              ; (updates our floor's free of enemies)
 p_die:          ldaa    p_fall
                 cmpa    #2
@@ -3833,38 +3835,45 @@ pdi_f1:         ldaa    #2
                 staa    p_dtime
                 clr     plr+S_JT
                 clr     p_st
+                clr     plr+S_DT
+                ldaa    #$FE            ; (drawn anew: its death's art)
+                staa    plr+S_OP
+                ldx     #s_die          ; (the jingle)
+                ldaa    #10
+                jsr     snd_play
 pdi_r:          rts
 
-; p_dying: dead, the wait: shot or touched, a collapse (crouched),
-; staying so (in a car: the rider blinks); then back
+; s_die: our death's jingle: down, and a slide to the bottom
+s_die:          fcb     4, SND_TONE
+                fdb     1141, 0         ; (G)
+                fcb     4, SND_TONE
+                fdb     1356, 0         ; (E)
+                fcb     4, SND_TONE
+                fdb     1708, 0         ; (C)
+                fcb     6, SND_TONE
+                fdb     2283, 40        ; (low G, sliding)
+                fcb     12, SND_TONE
+                fdb     2600, 70        ; (and on down)
+                fcb     0
+
+; p_dying: dead, the wait: flung, then slumped (die_art; player_draw
+; draws it), lying there; in a car the rider blinks; then back
 p_dying:        dec     p_dtime
                 bne     pdy_f1
                 jmp     p_regen
-pdy_f1:         ldaa    p_dtime
-                cmpa    #DIE_T-12
-                bcs     pdy_bl
-                tst     p_dk            ; (the collapse)
-                beq     pdy_r
-                ldaa    #1
-                staa    plr+S_DT
-                ldaa    #2
-                tst     plr+S_DIR
-                bpl     pdy_c1
-                ldaa    #9
-pdy_c1:         staa    plr+S_POSE
-pdy_r:          rts
-pdy_bl:         tst     p_mode          ; (in a car: the rider blinks, off
-                bne     pdy_r           ; ... 4 updates, on 4; on a floor or
-                ldx     p_car           ; ... a roof we stay collapsed: a
-                ldab    #1              ; ... blink there costs too much,
-                anda    #4              ; ... an enemy over us)
+pdy_f1:         tst     p_mode          ; (in a car: the rider blinks, off 4
+                bne     pdy_r           ; ... updates, on 4)
+                ldx     p_car
+                ldaa    p_dtime
+                ldab    #1
+                anda    #4
                 beq     pdy_b1
                 clrb
 pdy_b1:         cmpb    13,x
                 beq     pdy_r
                 stab    13,x
                 inc     c0_force
-                rts
+pdy_r:          rts
 
 ; rs_calc: where we'd come back if dead now: the nearest floor, on our
 ; side of the center shaft (on a floor: where we are, off any shaft's
@@ -3873,16 +3882,23 @@ pdy_b1:         cmpb    13,x
 rs_calc:        ldaa    p_mode
                 cmpa    #1
                 bne     rsc_car
-                ldaa    p_fl            ; (on a floor: there)
-                staa    rs_fl
-                ldaa    plr+S_X
-                staa    rs_x
-                jsr     p_inshaft       ; (over a shaft's edge: off it)
-                bcc     rsc_r
-                ldaa    plr+S_X
-                cmpa    p_px
+                ldaa    p_fl            ; (on a floor: that floor; at a
+                staa    rs_fl           ; ... shaft's edge (a fall), beside
+                jsr     p_inshaft       ; ... it; else beside the center
+                bcc     rsc_cn          ; ... shaft, our side of it: not
+                ldaa    plr+S_X         ; ... where we died, an enemy maybe
+                cmpa    p_px            ; ... out of a door there)
                 bcs     rsc_lt
                 bra     rsc_rt
+rsc_cn:         ldaa    plr+S_X
+                cmpa    #RIDER_X
+                bcs     rsc_cl
+                ldaa    #SHAFT_PX+18
+                staa    rs_x
+                rts
+rsc_cl:         ldaa    #SHAFT_PX-10
+                staa    rs_x
+                rts
 rsc_car:        ldd     plr+S_ROW       ; (our row: on a roof ours, in a car
                 tst     p_mode          ; ... the rider's)
                 bne     rsc_f1
@@ -3927,19 +3943,19 @@ rsc_rt:         ldaa    p_px            ; (right)
                 staa    rs_x
 rsc_r:          rts
 
-; p_regen: back, where rs_calc said: standing on that floor; the car we
-; were in empty (its counts set from its place: it goes on); that floor's
-; enemies gone a while (SAFE_T at least: out of doors again, maybe,
-; after), their shots there gone; the view to us
+; p_regen: back, where rs_calc said, after a clean slate: the screen
+; drawn anew at our floor's view, every enemy placed anew (their shots
+; gone), our floor's gone a while (SAFE_T at least: out of doors again,
+; maybe, after); standing; the car we were in empty (its counts set
+; from its place: it goes on)
 p_regen:        tst     p_mode          ; (a car we were in: empty)
                 bne     prg_f1
                 ldx     p_car
                 clr     13,x
-                inc     c0_force
                 jsr     c_resync
 prg_f1:         ldaa    #1
                 staa    p_mode
-                staa    p_snap          ; (our figure off where it was)
+                clr     p_snap
                 clr     p_fall
                 clr     p_sq
                 clr     p_hid
@@ -3947,6 +3963,7 @@ prg_f1:         ldaa    #1
                 clr     p_wblk
                 clr     plr+S_DT
                 clr     plr+S_JT
+                clr     plr+S_OK        ; (the screen's drawn anew)
                 ldaa    rs_fl
                 staa    p_fl
                 ldab    #HB_FLOOR_H
@@ -3956,7 +3973,10 @@ prg_f1:         ldaa    #1
                 ldaa    rs_x
                 staa    plr+S_X
                 jsr     p_stand
-                ldaa    rs_fl           ; (its enemies: gone a while)
+                jsr     spies_init      ; (every enemy anew, no shots)
+                clr     top_pend
+                clr     sp_cool
+                ldaa    rs_fl           ; (our floor's: gone a while)
                 staa    safe_fl
                 ldaa    #SAFE_T
                 staa    safe_t
@@ -3970,36 +3990,26 @@ prg_f1:         ldaa    #1
                 addd    #SREC
                 std     sp_rec
                 jsr     prg_foe
-                ldaa    rs_fl           ; (their shots on it: gone)
-                ldab    #HB_FLOOR_H
-                mul
-                addd    #HB_TOP
-                std     sk_l
-                ldx     #shots
-prg_b1:         tst     H_ON,x
-                beq     prg_n1
-                ldaa    H_OWN,x
-                cmpa    #$FF
-                beq     prg_n1
-                ldd     H_ROW,x
-                subd    sk_l
-                bcs     prg_n1
-                subd    #HB_FLOOR_H
-                bcc     prg_n1
-                clr     H_ON,x
-prg_n1:         ldab    #HREC
-                abx
-                cpx     #shots+NPOOL*HREC
-                bne     prg_b1
-                ldd     plr+S_ROW       ; (the view: us on it, else the
-                subd    vt              ; ... three floors with us)
-                bcs     prg_v
-                subd    #VIEW-SPY_H
-                bls     prg_r
-prg_v:          ldaa    rs_fl
+                ldx     #da_tab         ; (doors open: shut now)
+prg_d1:         tst     2,x
+                beq     prg_d2
+                ldaa    #1
+                staa    2,x
+prg_d2:         inx
+                inx
+                inx
+                cpx     #da_tab+4*3
+                bne     prg_d1
+                clr     cars+8          ; (the cars drawn anew)
+                clr     cars+CREC+8
+                clr     cars+2*CREC+8
+                ldaa    rs_fl           ; (the view: our floor's, at once)
                 jsr     view_of
+                std     vt
                 std     vt_to
-prg_r:          rts
+                ldaa    #1
+                staa    first
+                rts
 prg_foe:        ldx     sp_rec          ; (one: alive, it leaves; to come
                 tst     S_DIR,x         ; ... back, not before SAFE_T)
                 beq     pfo_r
@@ -4186,8 +4196,24 @@ pf_no:          clc
 
 ; player_draw: us on a floor (spy_draw with our art); in the car, the
 ; car's art has us (our figure taken off if it was drawn)
-player_draw:    ldd     #us_art
+player_draw:    ldd     #us_art         ; (dead on a floor or a roof: our
+                std     sp_artb         ; ... death's art, flung then slumped)
+                ldaa    p_fall
+                cmpa    #2
+                bne     pdw_f0
+                ldab    #1              ; (its frame: by the time left)
+                ldaa    p_dtime
+                cmpa    #DIE_F1
+                bls     pdw_f1
+                clrb
+pdw_f1:         cmpb    plr+S_POSE      ; (changed: drawn anew)
+                beq     pdw_f2
+                ldaa    #$FE
+                staa    plr+S_OP
+pdw_f2:         stab    plr+S_POSE
+                ldd     #die_art
                 std     sp_artb
+pdw_f0:
                 clr     sp_incar        ; (on a floor with our car at it:
                 ldaa    p_mode          ; ... the car's inside behind us in
                 beq     pd_f0           ; ... the shaft; the car below us:
@@ -5514,6 +5540,7 @@ s_title:        fcc     "HI-RISE SPIES"
 #include "frame.asm"
 #include "input.asm"
 #include "text.asm"
+#include "sound.asm"
 #include "spies_bld.inc"
                 CODE_CHECK
                 org     LOW_USED        ; the enemies' art: in the low segment
