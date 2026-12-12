@@ -3538,6 +3538,19 @@ p_carhere:      jsr     car0_at
 pch_no:         clc
                 rts
 
+; p_indoor: carry set if we're in our car's doorway: some of us over its
+; shaft's inside (x from px-6 to px+14), not just beside it
+p_indoor:       ldaa    plr+S_X
+                adda    #6
+                suba    p_px
+                bcs     pid_no
+                cmpa    #21
+                bcc     pid_no
+                sec
+                rts
+pid_no:         clc
+                rts
+
 ; p_inshaft: carry set if any of us is in our car's shaft (x between
 ; px-10 and px+18: the stretches' ends by it)
 p_inshaft:      ldaa    plr+S_X
@@ -4017,11 +4030,11 @@ p_nudge:        ldd     plr+S_ROW       ; (its top above our feet?)
 pnu_f0:         ldaa    plr+S_X         ; (our side's end)
                 cmpa    p_px
                 bcc     pn_rt
-                ldaa    p_px
-                suba    #10
+                ldaa    p_px            ; (the stretch's end: by the wall)
+                suba    #9
                 bra     pn_x
 pn_rt:          ldaa    p_px
-                adda    #18
+                adda    #16
 pn_x:           staa    plr+S_X
                 ldaa    #1
                 staa    p_snap
@@ -4786,10 +4799,10 @@ rs_calc:        ldaa    p_mode
 rsc_cn:         ldaa    plr+S_X
                 cmpa    #RIDER_X
                 bcs     rsc_cl
-                ldaa    #SHAFT_PX+18
+                ldaa    #SHAFT_PX+16
                 staa    rs_x
                 rts
-rsc_cl:         ldaa    #SHAFT_PX-10
+rsc_cl:         ldaa    #SHAFT_PX-9
                 staa    rs_x
                 rts
 rsc_car:        ldd     plr+S_ROW       ; (our row: on a roof ours, in a car
@@ -4828,11 +4841,11 @@ rsc_c:          staa    rs_fl           ; (the center: our side; in the
                 tst     plr+S_DIR
                 bpl     rsc_rt
 rsc_lt:         ldaa    p_px            ; (beside the shaft, left)
-                suba    #10
+                suba    #9
                 staa    rs_x
                 rts
 rsc_rt:         ldaa    p_px            ; (right)
-                adda    #18
+                adda    #16
                 staa    rs_x
 rsc_r:          rts
 
@@ -5545,11 +5558,14 @@ cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
                 bcc     cmv_f1a         ; ... floor: it stays while we're
                 tst     plr+S_JT        ; ... in the air over it, it's at
                 bne     cmv_f2          ; ... our floor (its doorway), or
-                jsr     p_carhere       ; ... its roof's level with us)
+                jsr     p_carhere       ; ... its roof's level with us; in
+                bcc     cmv_lv          ; ... its doorway: in its shaft, not
+                jsr     p_indoor        ; ... waiting beside it)
                 bcs     cmv_f2
-                jsr     p_level
+                bra     cmv_go
+cmv_lv:         jsr     p_level
                 bcs     cmv_f2
-                jsr     car_move        ; (else on its way: coming through
+cmv_go:         jsr     car_move        ; (else on its way: coming through
                 jsr     p_nudge         ; ... us, we're pushed back off it)
                 bra     cmv_f2
 cmv_f1a:        jsr     car_move

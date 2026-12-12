@@ -337,7 +337,7 @@ def t_death():
     t = trace(['type:2'] + nofoes(), fall, 500, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
     died = next((k for k in range(500) if t[k][0][0] == 2), None)
     back = died is not None and next((k for k in range(died, 500) if t[k][0][0] == 0), None)
-    fell_ok = bool(back) and t[back][1][0] == 2 and t[back][2][2] == 46
+    fell_ok = bool(back) and t[back][1][0] == 2 and t[back][2][2] == 47
     t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'] + foe1(), {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               260, [('p_fall', 1), ('p_fl', 1), ('spies', 64)])
     died = next((k for k in range(260) if t[k][0][0] == 2), None)

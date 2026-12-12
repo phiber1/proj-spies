@@ -400,12 +400,16 @@ def main():
     print("                                 ; ... left (min, max), on the right")
     for f in range(NFLOORS):
         m = margin(f)
-        lo = (SIDES[0][1] if f >= SIDE_F else m) + 2
-        rhi = (SIDES[1][0] if f >= SIDE_F else 128 - m) - 2 - 8
+        # (up to the walls, the shafts' and the building's: a figure 8
+        # pixels wide fits the room past the last doors, to crouch in; left
+        # of a shaft a pixel short of it: a figure's third byte, drawn on
+        # the building's pattern, would wipe a car going by there)
+        lo = SIDES[0][1] if f >= SIDE_F else m + 1
+        rhi = SIDES[1][0] - 9 if f >= SIDE_F else 128 - m - 1 - 8
         if f > SIDE_F:                  # (no center shaft: the whole hall)
             print(f"                fcb     {lo}, {rhi}, {lo}, {rhi}")
         else:
-            print(f"                fcb     {lo}, {SHAFT_L - 2 - 8}, {SHAFT_R + 2}, {rhi}")
+            print(f"                fcb     {lo}, {SHAFT_L - 9}, {SHAFT_R}, {rhi}")
     print("hb_span:                         ; each floor: a shot's x range (its 4")
     print("                                 ; ... pixels inside the building's sides)")
     for f in range(NFLOORS):
