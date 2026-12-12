@@ -13,9 +13,10 @@ interface, on an NTSC TV (artifact colors). You can also use the
 ## So far
 
 The building, three floors in view at a time, scrolling smoothly to the
-next three as you ride; the elevators (one in the middle, one each side
-on the lower floors), each with its cable above it and an empty shaft
-below; the secret doors, placed at random each game; enemy spies
+next three as you ride; the elevators (one in the middle, from the top
+down to the first of the widest floors, the only floor with all three;
+one each side from there down, the lowest floors a hall of doors
+between them), each with its cable above it and an empty shaft below; the secret doors, placed at random each game; enemy spies
 walking, ducking, jumping and shooting; and you.
 
 **Controls** (the joystick, or W A S Z and SPACE):
@@ -49,9 +50,9 @@ walking, ducking, jumping and shooting; and you.
   out of a blue door there.
 
 Shot, touched by an enemy, scrunched or fallen, you're dead: a jingle,
-you're flung and slump, a moment; then the screen's drawn anew with the
+you double over and slump, a moment; then the screen's drawn anew with the
 enemies placed anew, and you're back on the nearest floor (a fall: the
-floor you fell from), beside the center shaft on your side, and no enemy
+floor you fell from), beside the middle of the building on your side, and no enemy
 comes out on that floor for a few seconds. You start with two lives in
 reserve; with none left, the game's over.
 

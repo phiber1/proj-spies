@@ -425,6 +425,7 @@ start:          sei
                 ldaa    #VAN_X0         ; (the van waiting)
                 staa    van_x
                 clr     van_ok
+                jsr     van_mk          ; (the van at a shift of 2: made)
                 jsr     us_mirror       ; (our poses facing left: made, after
                                         ; ... the random placings: their
                                         ; ... times as before)
@@ -765,7 +766,14 @@ ps_place:       ldab    ps_g
                 ldx     #g_used
                 abx
                 inc     0,x
-                lsrb                    ; (its floor's record)
+                cmpb    #2*SIDE_F+2     ; (under the center shaft, the hall:
+                bcs     pp_f0           ; ... a group, its two halves used)
+                eorb    #1
+                ldx     #g_used
+                abx
+                inc     0,x
+                eorb    #1
+pp_f0:          lsrb                    ; (its floor's record)
                 stab    ds_f
                 ldaa    #8
                 mul
@@ -3130,17 +3138,22 @@ p_set:          stx     p_car
 ; p_near: on a floor, our car: the one whose shaft we're by (the side
 ; shafts on their floors only)
 p_near:         ldx     #cars
-                ldaa    p_fl
-                cmpa    #SIDE_F
+                ldab    p_fl
+                cmpb    #SIDE_F
                 bcs     pn_set
                 ldaa    plr+S_X
-                cmpa    #40
+                cmpb    #SIDE_F         ; (floor SIDE_F: three cars, by x;
+                beq     pn_f0           ; ... under it, a hall: the side
+                cmpa    #RIDER_X        ; ... cars only, by our half)
+                bhi     pn_f2
+                bra     pn_lt
+pn_f0:          cmpa    #40
                 bcc     pn_f1
-                ldx     #cars+CREC
+pn_lt:          ldx     #cars+CREC
                 bra     pn_set
 pn_f1:          cmpa    #80
                 bls     pn_set
-                ldx     #cars+2*CREC
+pn_f2:          ldx     #cars+2*CREC
 pn_set:         jmp     p_set
 
 ; car0_at: p_cfl, p_rem: our car's floor and its lines past it
@@ -4362,6 +4375,38 @@ nb_b2:          staa    0,x
 ; anew after a scroll, a move, or the first time; the column it leaves
 ; (moving left) given the garage back (black); off the screen's left
 ; edge: clipped
+; van_mk: the van's art at a shift of 2 pixels (VAN_S2, in the screen's
+; gutter), from shift 0's: each row's bytes a nibble on
+VAN_S2          equ     $5B00           ; (under US_M8's end: free RAM)
+van_mk:         ldx     #van_art
+                stx     sp_s
+                ldx     #VAN_S2
+                stx     sp_d
+                ldaa    #VAN_H
+                staa    sp_cnt
+vm_b1:          clr     sp_t            ; (each row: nothing left of it)
+                ldaa    #VAN_B
+                staa    sp_t+1
+vm_b2:          ldx     sp_s
+                ldab    0,x
+                inx
+                stx     sp_s
+                ldaa    sp_t            ; (the byte before's last two
+                stab    sp_t            ; ... pixels, this one's first two)
+                lsrd
+                lsrd
+                lsrd
+                lsrd
+                ldx     sp_d
+                stab    0,x
+                inx
+                stx     sp_d
+                dec     sp_t+1
+                bne     vm_b2
+                dec     sp_cnt
+                bne     vm_b1
+                rts
+
 van_draw:       tst     g_open
                 beq     vd_r
                 ldd     #VAN_ROW        ; (its first line on the view)
@@ -4404,7 +4449,7 @@ vd_go:          ldaa    van_x           ; (its art: shift 0 or 2)
                 ldab    van_x
                 andb    #2
                 beq     vd_f1
-                ldx     #van_art+VAN_H*VAN_B
+                ldx     #VAN_S2
 vd_f1:          stx     vd_a
                 clr     vd_r0           ; (each art row, two lines)
 vd_b1:          ldaa    van_x           ; (its bytes: on the screen's)
@@ -4761,8 +4806,17 @@ pfl_f1:         ldab    p_fv
                 subd    #SPY_H
                 std     plr+S_ROW
                 bra     pfl_hit
-pfl_f2:                                 ; (no bottom: the shafts go on
-pfl_f3:         ldd     plr+S_ROW       ; ... down, to a basement unseen;
+pfl_f2:         ldx     p_car           ; (the center shaft: its bottom,
+                cpx     #cars           ; ... floor SIDE_F's floor)
+                bne     pfl_f3
+                ldd     #HB_TOP+SIDE_F*HB_FLOOR_H+SPY_ROW
+                subd    plr+S_ROW
+                bpl     pfl_f3
+                ldd     #HB_TOP+SIDE_F*HB_FLOOR_H+SPY_ROW
+                std     plr+S_ROW
+                bra     pfl_hit
+pfl_f3:         ldd     plr+S_ROW       ; (the side shafts: no bottom, on
+                                        ; ... down, to a basement unseen;
                                         ; ... past the view?)
                 subd    vt
                 subd    #VIEW
@@ -5686,7 +5740,7 @@ car_save:       ldx     c_rec
 car_init:       fdb     CAR_Y0
                 fcb     0, CAR_PAUSE, HB_FLOOR_H, 0
                 fdb     0
-                fcb     0, SHAFT_B, 0, NFL-1, CAR_PAUSE, 1
+                fcb     0, SHAFT_B, 0, SIDE_F, CAR_PAUSE, 1
                 fdb     CAR_Y0+(SIDE_F+1)*HB_FLOOR_H
                 fcb     0, 10, HB_FLOOR_H, SIDE_F+1
                 fdb     0
@@ -6563,7 +6617,12 @@ pmx1:
                 addd    #HB_TOP
                 subd    vt_old
                 std     pr_s
-                ldd     6,x             ; (its top as drawn)
+                ldd     vt_old          ; (the view going up: the top as the
+                subd    vt              ; ... new view has it, lower: the
+                bls     pmk_k           ; ... lines above it the car never
+                addd    pr_s            ; ... draws, copied as the scroll's)
+                std     pr_s
+pmk_k:          ldd     6,x             ; (its top as drawn)
                 std     pr_t
                 subd    pr_s
                 bpl     pmk_f0
@@ -6734,6 +6793,9 @@ tune:           fcb     6               ; (G: G4 B4 D5)
                 endif
                 if      (BSS_USED>BSS_END)||(LOW_USED>LOW_END)
                 error   "variables past their areas"
+                endif
+                if      (VAN_S2<US_M8+384)||(VAN_S2+VAN_H*VAN_B>$5C00)
+                error   "VAN_S2: not in the gutter's free end"
                 endif
                 if      VAN_X0<>104-2-VAN_PX
                 error   "VAN_X0: the van's right end by the right shaft (104-2-VAN_PX)"

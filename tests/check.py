@@ -347,10 +347,11 @@ def t_death():
           f'there, no enemy on it for 3 s {clear}')
 
 def t_getaway():
-    """the red doors done (set so), down to the ground floor: the way down
-    opens; the right car to the garage: out, into the van, away; BUILDING
+    """the red doors done (set so), the center car down to its last floor,
+    across to the right car, in it down: the way down opens as it comes to
+    the ground floor; on into the garage: out, into the van, away; BUILDING
     1 CLEARED; then building 2, at the top, the garage shut"""
-    n, script = 1000, {0: 0x02, 308: 0x00, 312: 0x08, 346: 0x00, 560: 0x08, 576: 0x00, 580: 0x02, 610: 0x00}
+    n, script = 1000, {0: 0x02, 228: 0x00, 232: 0x08, 300: 0x00, 302: 0x02}
     cmds = ['type:2'] + nofoes() + [f'poke:{at("reds_left")},00', f'until:{at("lp_end")}']
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("g_open")},1', f'mem:{at("sc_ph")},1',
@@ -379,7 +380,7 @@ def t_score():
     seed = ['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'] + nofoes()
     door = trace(seed, RED, 240)[-1][0].hex()
     bonus = trace(['type:2'] + nofoes() + [f'poke:{at("reds_left")},00'],
-                  {0: 0x02, 308: 0x00, 312: 0x08, 346: 0x00, 560: 0x08, 576: 0x00, 580: 0x02, 610: 0x00}, 760)[-1][0].hex()
+                  {0: 0x02, 228: 0x00, 232: 0x08, 300: 0x00, 302: 0x02}, 760)[-1][0].hex()
     life = trace(seed + [f'poke:{at("score")},009900'], RED, 240)[-1][1][0]
     fall = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
             345: 0x05, 347: 0x00}
@@ -403,7 +404,7 @@ def t_secrets():
         for f in range(12):
             p = P[rows[32 + f*56 + 20]]
             px = [(p[x//4] >> (2*(3 - x % 4))) & 3 for x in range(128)]
-            for side, (a, b) in enumerate(((0, 56), (72, 128))):
+            for side, (a, b) in enumerate(((0, 56), (72, 128)) if f <= 8 else ((0, 128),)):   # (9-11: a hall)
                 n = sum(1 for x in range(a, b) if px[x] == 2) // 8
                 if n: groups.append(n)
                 if n and f < 4: narrow += 1

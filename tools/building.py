@@ -29,7 +29,8 @@ GARAGE = 0              # ... shaft shut: the way down, till it opens), the
 GARAGE_X = 44           # ... garage (open at the left all the way up: the
 BSLAB = 4               # ... van's way out), its floor: a floor's height
 SHAFT_L, SHAFT_R = 56, 72   # the elevator shaft: pixels SHAFT_L .. SHAFT_R-1
-SIDE_F = 8              # the floors from here down: a shaft each side too
+SIDE_F = 8              # the floors from here down: a shaft each side too;
+                        # ... the center one ends here (below: a hall of doors)
 SIDES = [(8, 24), (104, 120)]
 DOOR_W, DOOR_STEP = 10, 13
 KNOB_ROW = 22           # the door rows' row with the knobs (one below the
@@ -46,8 +47,9 @@ def margin(f):
 
 
 def shafts(f):
-    """floor f's elevator shafts: (first pixel, past the last)"""
-    return [(SHAFT_L, SHAFT_R)] + (SIDES if f >= SIDE_F else [])
+    """floor f's elevator shafts: (first pixel, past the last); the center
+    one down to SIDE_F (the only floor with three), the sides' from it on"""
+    return ([(SHAFT_L, SHAFT_R)] if f <= SIDE_F else []) + (SIDES if f >= SIDE_F else [])
 
 
 def doors(f):
@@ -56,8 +58,9 @@ def doors(f):
     m = margin(f)
     edges = [m] + [e for s in sorted(shafts(f)) for e in s] + [128 - m]
     out = []
-    for a, b in zip(edges[0::2], edges[1::2]):
-        a, b = a + 3, b - 3
+    pad = 2 if f > SIDE_F else 3        # (the hall under the center shaft:
+    for a, b in zip(edges[0::2], edges[1::2]):      # ... six doors, closer
+        a, b = a + pad, b - pad                     # ... to its ends)
         n = (b - a + 3) // DOOR_STEP
         if n <= 0:
             continue
@@ -93,7 +96,10 @@ def line(f, kind, marked=()):
         return px
     if kind not in ("roof",):
         px[m] = px[128 - m - 1] = W                 # the building's sides
-        for sl, sr in shafts(f):
+        sh = shafts(f)                              # (a slab: open where
+        if kind == "slab" and f + 1 < NFLOORS:      # ... the shaft goes on
+            sh = [x for x in sh if x in shafts(f + 1)]   # ... down)
+        for sl, sr in sh:
             for x in range(sl, sr):                 # a shaft: open,
                 px[x] = K
             px[sl] = px[sr - 1] = W                 # ... its walls (its
@@ -393,7 +399,10 @@ def main():
         m = margin(f)
         lo = (SIDES[0][1] if f >= SIDE_F else m) + 2
         rhi = (SIDES[1][0] if f >= SIDE_F else 128 - m) - 2 - 8
-        print(f"                fcb     {lo}, {SHAFT_L - 2 - 8}, {SHAFT_R + 2}, {rhi}")
+        if f > SIDE_F:                  # (no center shaft: the whole hall)
+            print(f"                fcb     {lo}, {rhi}, {lo}, {rhi}")
+        else:
+            print(f"                fcb     {lo}, {SHAFT_L - 2 - 8}, {SHAFT_R + 2}, {rhi}")
     print("hb_span:                         ; each floor: a shot's x range (its 4")
     print("                                 ; ... pixels inside the building's sides)")
     for f in range(NFLOORS):
@@ -426,8 +435,8 @@ def main():
     print(f"VAN_H           equ     {len(VAN)}  ; (the van: its rows (two lines each), its")
     print(f"VAN_PX          equ     {len(VAN[0])}  ; ... pixels across, bytes a row,")
     print(f"VAN_B           equ     11")
-    print("van_art:                         ; ... at a shift of 0, then 2)")
-    for r in van_art():
+    print("van_art:                         ; ... at a shift of 0 (2: made at the start)")
+    for r in van_art()[:len(VAN)]:
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("hb_pp:                           ; each pattern's place (then the slots')")
     for i in range(len(pats)):
