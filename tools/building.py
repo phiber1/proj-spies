@@ -83,13 +83,12 @@ def line(f, kind, marked=()):
         return px
     for x in range(m, 128 - m):
         px[x] = W if kind in ("slab", "roof", "street", "street_open", "bslab") else K
-    if kind in ("street", "street_open"):       # (the shafts open on down to
-        px = [W] * 128                          # ... the garage, unseen; the
-        for sl, sr in shafts(NFLOORS - 1):      # ... right one shut till the
-            if kind == "street" and sl == SIDES[1][0]:   # ... way down opens)
-                continue
-            for x in range(sl + 1, sr - 1):
-                px[x] = K
+    if kind in ("street", "street_open"):       # (the side shafts barred, in
+        px = [W] * 128                          # ... blue, so it shows when
+        for sl, sr in shafts(NFLOORS - 1):      # ... the right one opens: black,
+            bar = not (kind == "street_open" and sl == SIDES[1][0])  # ... the
+            for x in range(sl + 1, sr - 1):     # ... way down to the garage)
+                px[x] = B if bar else K
         return px
     if kind == "bslab":
         return [W] * 128
