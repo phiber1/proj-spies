@@ -254,6 +254,7 @@ rs_x            rmb     1               ; ... we come back: floor, x
 safe_fl         rmb     1               ; the floor we came back on: no
 safe_t          rmb     1               ; ... enemy out there for a while
 emp_t           rmb     1               ; emp_check: updates our floor's had
+resp_b          rmb     1               ; a shot enemy's wait, at least
 emp_max         rmb     1               ; ... no enemy, how many it may (0:
 emp_r           rmb     2               ; ... never: tests), its records
 sp_cool         rmb     1               ; updates till another enemy may come
@@ -455,8 +456,6 @@ start:          sei
                 staa    hi+2            ; ... the same every time)
                 staa    tick
                 staa    art_gone        ; (the enemies' art: as loaded)
-                ldaa    #EMPTY_T        ; (an empty floor: 3 s, then one)
-                staa    emp_max
                 jsr     new_game0       ; (the score, the lives)
                 ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
                 staa    txt_col         ; ... bar_show's numbers)
@@ -612,6 +611,20 @@ set_level:      ldab    lvl
                 bls     sl_f1
                 ldab    #6
 sl_f1:          decb
+                pshb                    ; (enemies' pace: from building 6 on
+                ldaa    #5              ; ... an empty floor's 3 s, a shot
+                sba                     ; ... one's 1-3 s; building 1 5.5 s,
+                psha                    ; ... 2.7-4.8 s: easier to start)
+                ldab    #15
+                mul
+                addb    #EMPTY_T
+                stab    emp_max
+                pula
+                ldab    #10
+                mul
+                addb    #30
+                stab    resp_b
+                pulb
                 ldaa    #9
                 mul
                 addd    #d_tab
@@ -1612,8 +1625,8 @@ smv_f0:         ldx     sp_rec
                 clr     S_DT,x
                 jsr     rnd
                 ldx     sp_rec
-                andb    #63             ; (1-3 s: floors not left empty)
-                addb    #30
+                andb    #63             ; (1-3 s and up, by the building:
+                addb    resp_b          ; ... floors not left empty)
                 stab    S_WT,x
 smv_dg:         jmp     smv_nx
 smv_lv:         ldd     p_ref           ; (not on our floor: it patrols, no
@@ -6734,6 +6747,9 @@ vm_b2:          ldx     sp_s
 ; thousands of games: evenest spread, still varied); on each, a door at
 ; random made orange-red
 place_secrets:  jsr     mix_seed
+ps_seeded:                              ; (tests set the seed here: the
+                                        ; ... layout then theirs, whatever
+                                        ; ... the timer)
                 ldx     #hb_floor       ; (each floor: its slot its door
                 clr     ps_k            ; ... line, its knob line, all blue;
 ps_b0:          stx     ps_f            ; ... its door rows on them; no red)
