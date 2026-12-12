@@ -484,7 +484,15 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 PROF    $F9
                 jsr     kbd_read        ; (us: the stick)
                 jsr     player_move
-                jsr     spies_move
+                ldaa    p_mode          ; (the news, or GAME OVER, up: all
+                cmpa    #4              ; ... else held still: nothing over
+                bne     lp_go           ; ... the words)
+                ldaa    sc_ph
+                cmpa    #5
+                bcs     lp_go
+                jsr     bar_show        ; (the bonus on the score, though)
+                jmp     lp_end
+lp_go:          jsr     spies_move
                 jsr     doors_tick      ; (doors open: closing in time)
                 PROF    $FA
                 jsr     cars_move
@@ -4184,19 +4192,9 @@ g_over:         ldaa    #4
                 staa    sc_ph
                 ldaa    #150
                 staa    sc_t
-                ldx     #TXT_AT(BAR+63,10)  ; (a black box round it: 3 lines,
-                ldab    #16                 ; ... a byte, each side)
-bxc_b1:         ldaa    #11
-bxc_b2:         clr     0,x
-                inx
-                deca
-                bne     bxc_b2
-                pshb
-                ldab    #ROW_BYTES-11
-                abx
-                pulb
-                decb
-                bne     bxc_b1
+                ldx     #TXT_AT(BAR+58,9)   ; (a black box round it: 8 lines,
+                ldd     #13*256+26          ; ... 2 bytes, each side)
+                jsr     box_clr
                 ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldx     #TXT_AT(BAR+66,11)
@@ -4239,6 +4237,9 @@ snw_f2:         pula
                 ldd     #s_bld2
                 jsr     str_cpy
                 clr     0,x
+                ldx     #TXT_AT(BAR+48,3)   ; (a black box round it all: 8
+                ldd     #26*256+66          ; ... lines, 2 bytes, each side)
+                jsr     box_clr
                 ldaa    #TXT_ORANGE     ; (orange: it shows on the building)
                 staa    txt_col
                 ldx     #TXT_AT(BAR+56,7)
@@ -4287,6 +4288,22 @@ snw_b8:         pshx                    ; (its 4 digits: n000)
                 pulx
                 ldd     #s_bld
                 jmp     txt_str2
+; box_clr: X = a screen place, A = bytes across, B = lines: all black
+box_clr:        staa    sp_t
+bxc_b1:         ldaa    sp_t
+                pshx
+bxc_b2:         clr     0,x
+                inx
+                deca
+                bne     bxc_b2
+                pulx
+                pshb
+                ldab    #ROW_BYTES
+                abx
+                pulb
+                decb
+                bne     bxc_b1
+                rts
 ; str_cpy: X = to, D = a string (0 ended): copied (not the 0); X past it
 str_cpy:        std     sk_l
 scp_b1:         pshx
@@ -4375,37 +4392,6 @@ nb_b2:          staa    0,x
 ; anew after a scroll, a move, or the first time; the column it leaves
 ; (moving left) given the garage back (black); off the screen's left
 ; edge: clipped
-; van_mk: the van's art at a shift of 2 pixels (VAN_S2, in the screen's
-; gutter), from shift 0's: each row's bytes a nibble on
-VAN_S2          equ     $5B00           ; (under US_M8's end: free RAM)
-van_mk:         ldx     #van_art
-                stx     sp_s
-                ldx     #VAN_S2
-                stx     sp_d
-                ldaa    #VAN_H
-                staa    sp_cnt
-vm_b1:          clr     sp_t            ; (each row: nothing left of it)
-                ldaa    #VAN_B
-                staa    sp_t+1
-vm_b2:          ldx     sp_s
-                ldab    0,x
-                inx
-                stx     sp_s
-                ldaa    sp_t            ; (the byte before's last two
-                stab    sp_t            ; ... pixels, this one's first two)
-                lsrd
-                lsrd
-                lsrd
-                lsrd
-                ldx     sp_d
-                stab    0,x
-                inx
-                stx     sp_d
-                dec     sp_t+1
-                bne     vm_b2
-                dec     sp_cnt
-                bne     vm_b1
-                rts
 
 van_draw:       tst     g_open
                 beq     vd_r
@@ -6771,6 +6757,37 @@ s_got:          fcb     4, SND_TONE
                 fcb     10, SND_TONE
                 fdb     254, 0          ; (A6)
                 fcb     0
+; van_mk (here in the low segment: run once): the van's art at a shift of 2 pixels (VAN_S2, in the screen's
+; gutter), from shift 0's: each row's bytes a nibble on
+VAN_S2          equ     $5B00           ; (under US_M8's end: free RAM)
+van_mk:         ldx     #van_art
+                stx     sp_s
+                ldx     #VAN_S2
+                stx     sp_d
+                ldaa    #VAN_H
+                staa    sp_cnt
+vm_b1:          clr     sp_t            ; (each row: nothing left of it)
+                ldaa    #VAN_B
+                staa    sp_t+1
+vm_b2:          ldx     sp_s
+                ldab    0,x
+                inx
+                stx     sp_s
+                ldaa    sp_t            ; (the byte before's last two
+                stab    sp_t            ; ... pixels, this one's first two)
+                lsrd
+                lsrd
+                lsrd
+                lsrd
+                ldx     sp_d
+                stab    0,x
+                inx
+                stx     sp_d
+                dec     sp_t+1
+                bne     vm_b2
+                dec     sp_cnt
+                bne     vm_b1
+                rts
 ; the news' tune: chords (length, three notes' half-periods), their notes
 ; in turn on a held tone
 s_hold:         fcb     250, SND_TONE
