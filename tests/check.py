@@ -150,11 +150,12 @@ JUMPS = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 252: 0x09, 254: 0x0
 # (out on floor 2, the car gone up: across the empty shaft; back, short: a fall past the
 # view; the next of us out at the top, the car gone below: its cable touched, a fall to its
 # roof; the next, riding down)
-ROOF = {0: 0x04, 20: 0x00, 205: 0x08, 225: 0x08, 235: 0x00, 275: 0x10, 277: 0x00, 290: 0x02,
-        300: 0x00, 305: 0x01, 307: 0x00, 325: 0x04, 337: 0x00, 475: 0x08, 495: 0x00}
-# (out at the top, left; the car a floor down, its roof level with us: onto it, against the
-# cable; a shot, a crouch, riding down; a jump; off at the floor below; the car gone on:
-# walking into its empty shaft, a fall)
+ROOF = {0: 0x02, 27: 0x00, 31: 0x04, 56: 0x00, 175: 0x08, 200: 0x00, 230: 0x10, 232: 0x00,
+        260: 0x02, 270: 0x00, 275: 0x01, 277: 0x00, 300: 0x04, 312: 0x00, 450: 0x08, 470: 0x00}
+# (down to floor 1, out left, clear of the shaft (the car at the top waits for us: not here);
+# the car a floor down, its roof level with us: onto it, against the cable; a shot, a crouch,
+# riding down; a jump; off at the floor below; the car gone on: walking into its empty shaft,
+# a fall)
 SCRUNCH = {0: 0x02, 56: 0x00, 60: 0x08, 80: 0x00, 445: 0x04, 470: 0x00}
 # (out on floor 2, right; the car back up a floor below: onto its roof from the right, against
 # the cable; up with it to the top, not getting off: scrunched, dead; the next of us)
@@ -226,7 +227,7 @@ def t_view():
     """riding a car's roof down the building: the view follows, never
     shaking (back and forth while the car stops at a floor), us always
     on it"""
-    n, script = 1300, {0: 0x04, 20: 0x00, 205: 0x08, 225: 0x08, 235: 0x00}
+    n, script = 1300, {0: 0x02, 27: 0x00, 31: 0x04, 56: 0x00, 175: 0x08, 200: 0x00}
     cmds = ['type:2'] + nofoes() + [f'until:{at("lp_end")}']
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("vt")},2', f'mem:{at("plr")},2',
