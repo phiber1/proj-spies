@@ -4001,7 +4001,14 @@ p_nudge:        ldd     plr+S_ROW       ; (its top above our feet?)
                 addd    #CAR_Y0
                 subd    cy
                 beq     pn_r
-                ldaa    plr+S_X         ; (our side's end)
+                jsr     p_sfloor        ; (in the center shaft at its
+                bcc     pnu_f0          ; ... floor, our middle in it:
+                ldaa    plr+S_X         ; ... crushed)
+                adda    #4
+                suba    p_px
+                cmpa    #16
+                bcs     pn_die
+pnu_f0:         ldaa    plr+S_X         ; (our side's end)
                 cmpa    p_px
                 bcc     pn_rt
                 ldaa    p_px
@@ -4013,6 +4020,7 @@ pn_x:           staa    plr+S_X
                 ldaa    #1
                 staa    p_snap
 pn_r:           rts
+pn_die:         jmp     p_die
 
 ; touch: on a floor (not falling, not fallen), an enemy on it as near
 ; as to touch (our pixels and its overlapping 3 or more): dead, as a
@@ -4580,7 +4588,9 @@ p_level:        jsr     car0_at
 plv_no:         clc
                 rts
 
-pld_fall:       jsr     rs_calc         ; (we come back where we fell from)
+pld_fall:       bsr     p_sfloor        ; (the center shaft at its last
+                bcs     pld_r           ; ... floor: a floor, no fall)
+                jsr     rs_calc         ; (we come back where we fell from)
                 ldaa    #1
                 staa    p_fall
                 staa    p_snap
@@ -4602,6 +4612,19 @@ pld_f2:         clr     p_fcar          ; (our car below us: we fall to its
                 subd    plr+S_ROW
                 bmi     pld_r
                 inc     p_fcar
+                rts
+
+; p_sfloor: carry set if our car's shaft has a floor where we are: the
+; center one, at its last floor (SIDE_F)
+p_sfloor:       ldx     p_car
+                cpx     #cars
+                bne     psf_no
+                ldaa    p_fl
+                cmpa    #SIDE_F
+                bne     psf_no
+                sec
+                rts
+psf_no:         clc
                 rts
 
 ; p_falling: down the shaft, faster each update (8 lines at most), to

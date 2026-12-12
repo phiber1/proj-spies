@@ -343,8 +343,15 @@ def t_death():
     back = died is not None and next((k for k in range(died, 260) if t[k][0][0] == 0), None)
     def foes(u): return sum(1 for i in (2, 3) if u[2][i*16+3] and u[2][i*16+4] != 0xFF)
     clear = bool(back) and t[back][1][0] == 1 and all(foes(u) == 0 for u in t[back:back+90])
-    check('death', fell_ok and clear, f'fell from floor 2: back there at its edge {fell_ok}; touched on floor 1: back '
-          f'there, no enemy on it for 3 s {clear}')
+    # (floor 8, the center shaft's last: out right, clear of it till its car's gone up, back into
+    # the shaft's middle: no fall (it has a floor); the car back down onto us: crushed)
+    t = trace(['type:2'] + nofoes(), {0: 0x02, 228: 0x00, 232: 0x08, 262: 0x00, 420: 0x04, 448: 0x00}, 1150,
+              [('p_fall', 1), ('plr', 4)])
+    walked = all(u[0][0] == 0 for u in t[:1100]) and t[460][1][2] == 61
+    crushed = any(u[0][0] == 2 for u in t[1100:])
+    check('death', fell_ok and clear and walked and crushed, f'fell from floor 2: back there at its edge {fell_ok}; '
+          f'touched on floor 1: back there, no enemy on it for 3 s {clear}; on the center shaft\'s floor (8): no '
+          f'fall {walked}, the car down on us: dead {crushed}')
 
 def t_getaway():
     """the red doors done (set so), the center car down to its last floor,
