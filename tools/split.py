@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """split.py: one ASL object file (.p) -> DECB binaries by address range.
 
-    split.py [--partial] IN.p OUT.bin EXEC LO-HI [LO-HI ...] [-- OUT2.bin EXEC2 LO-HI ...]
+    split.py [--partial] IN.p OUT.bin EXEC LO-HI[@RUN] [...] [-- OUT2.bin EXEC2 LO-HI ...]
 
 Each output gets the bytes that fall in its ranges, a segment per
 contiguous block (as the engine's p2decb writes them); every byte of the
 object must land in some output's ranges, else the build fails (unless
 --partial: a file of just some of it, as SPIESART.BIN, the art again).  HI-RISE
-SPIES assembles its overlay (at OVL_BASE) with the game, so it shares
-the game's symbols; this splits the two apart.
+SPIES assembles its overlays with the game, so they share the game's
+symbols; this splits them apart.  LO-HI@RUN: an overlay assembled out of
+the way at LO (ASL's phase: its code for RUN) is written to load at RUN,
+so two can share where they run.
 """
 import sys
 
@@ -48,21 +50,29 @@ def main():
         cut = args.index("--") if "--" in args else len(args)
         part, args = args[:cut], args[cut + 1:]
         name, exe = part[0], int(part[1], 16)
-        ranges = [tuple(int(x, 16) for x in r.split("-")) for r in part[2:]]
-        outs.append((name, exe, ranges))
-    stray = [a for a in mem if not any(lo <= a <= hi for _, _, rs in outs for lo, hi in rs)]
+        ranges, reloc = [], {}
+        for r in part[2:]:                  # (LO-HI@RUN: assembled at LO, run at RUN)
+            span, _, run = r.partition("@")
+            lo, hi = (int(x, 16) for x in span.split("-"))
+            ranges.append((lo, hi))
+            if run:
+                reloc[(lo, hi)] = int(run, 16) - lo
+        outs.append((name, exe, ranges, reloc))
+    stray = [a for a in mem if not any(lo <= a <= hi for _, _, rs, _ in outs for lo, hi in rs)]
     if stray and not partial:
         sys.exit(f"bytes outside every range, first at ${min(stray):04X}")
-    for name, exe, ranges in outs:
+    for name, exe, ranges, reloc in outs:
         addrs = sorted(a for a in mem if any(lo <= a <= hi for lo, hi in ranges))
+        shift = {a: next((d for (lo, hi), d in reloc.items() if lo <= a <= hi), 0) for a in addrs}
         out, segs, k = bytearray(), [], 0
         while k < len(addrs):
             j = k
             while j + 1 < len(addrs) and addrs[j + 1] == addrs[j] + 1 and j + 1 - k < 0xFFFF:
                 j += 1
             data = bytes(mem[a] for a in addrs[k:j + 1])
-            out += bytes([0]) + len(data).to_bytes(2, "big") + addrs[k].to_bytes(2, "big") + data
-            segs.append(f"{addrs[k]:04X}-{addrs[j]:04X}")
+            at = addrs[k] + shift[addrs[k]]
+            out += bytes([0]) + len(data).to_bytes(2, "big") + at.to_bytes(2, "big") + data
+            segs.append(f"{at:04X}-{at + j - k:04X}")
             k = j + 1
         out += bytes([0xFF, 0, 0]) + exe.to_bytes(2, "big")
         open(name, "wb").write(out)
