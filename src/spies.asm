@@ -62,6 +62,8 @@ OVL_END         equ     $5BFF           ; ... screen's gutter (see ovl_ld),
 OVL_NEWS        equ     OVL_BASE        ; ... its entries: the news,
 OVL_STEP        equ     OVL_BASE+3      ; ... an update of it or of GAME
 OVL_OVER        equ     OVL_BASE+6      ; ... OVER, GAME OVER
+OVL2_BASE       equ     $AE00           ; the level's start (SPIESBEG.BIN):
+OVL2_END        equ     $AFFF           ; ... above the program (see secrets)
 VIEW            equ     192-BAR         ; the building's lines shown
 STEP_VIEW       equ     3*HB_FLOOR_H    ; a scroll: three floors
 MAX_TOP         equ     HB_ROWS-VIEW    ; (the garage in view: the way down
@@ -423,7 +425,7 @@ start:          sei
                 ldaa    #1
                 staa    lvl
                 jsr     set_level
-                jsr     place_secrets
+                jsr     secrets
                 ldaa    #1
                 staa    spf
                 staa    si_top          ; (the game's start: none on the top
@@ -587,7 +589,7 @@ kq_f1:          cmpa    rkey
                 staa    rkey
                 tsta
                 beq     kq_r
-                jsr     place_secrets
+                jsr     secrets
                 ldaa    #1
                 staa    first
 kq_r:           rts
@@ -658,238 +660,10 @@ kl_f1:          cmpa    lkey
                 ldaa    #1
 kl_f2:          staa    lvl
                 jsr     set_level
-                jsr     place_secrets
+                jsr     secrets
                 ldaa    #1
                 staa    first
 kl_r:           rts
-
-; place_secrets: every floor's door rows back to its all-blue line; then
-; 4 + level groups chosen (10 at most): the first at random, each next
-; at random among those (not chosen) farthest from all chosen, the
-; distance two a floor apart and one to the other side (simulated over
-; thousands of games: evenest spread, still varied); on each, a door at
-; random made orange-red
-place_secrets:  jsr     mix_seed
-                ldx     #hb_floor       ; (each floor: its slot its door
-                clr     ps_k            ; ... line, its knob line, all blue;
-ps_b0:          stx     ps_f            ; ... its door rows on them; no red)
-                ldab    2,x
-                ldaa    ps_k
-                jsr     ps_copy
-                ldx     ps_f
-                ldab    7,x
-                ldaa    ps_k
-                adda    #NSLOT
-                jsr     ps_copy
-                ldaa    ps_k
-                adda    #HB_SLOT0
-                jsr     ps_rows
-                ldaa    ps_k
-                adda    #HB_SLOT0+NSLOT
-                jsr     ps_krow
-                ldx     #fl_red
-                ldab    ps_k
-                abx
-                clr     0,x
-                inc     ps_k
-                ldx     ps_f
-                ldab    #8
-                abx
-                cpx     #hb_floor+NFLOORS*8
-                bne     ps_b0
-                ldx     #g_used         ; (nothing chosen: distances far;
-ps_b1:          clr     0,x             ; ... the narrow floors' groups out
-                ldaa    #$FF            ; ... of it: no red doors till the
-                staa    24,x            ; ... building's wide)
-                cpx     #g_used+2*RED_F
-                bcc     ps_b1b
-                inc     0,x
-ps_b1b:         inx
-                cpx     #g_used+24
-                bne     ps_b1
-                ldaa    lvl             ; (how many: 4 + level, 10 at most)
-                adda    #4
-                cmpa    #10
-                bls     ps_f0
-                ldaa    #10
-ps_f0:          staa    ps_n
-                staa    reds_left
-ps_b2:          jsr     rnd             ; the first: any group of the wide
-                andb    #31             ; ... floors
-                cmpb    #24
-                bcc     ps_b2
-                cmpb    #2*RED_F
-                bcs     ps_b2
-                stab    ps_g
-ps_b3:          jsr     ps_place        ; place it; then the next
-                dec     ps_n
-                bne     ps_f1
-                clr     pl_n            ; (drawn anew: nothing to paint;
-                ldx     #da_tab         ; ... no door open)
-ps_da:          clr     2,x
-                ldab    #DA_REC
-                abx
-                cpx     #da_tab+4*DA_REC
-                bne     ps_da
-                rts
-ps_f1:          clr     ps_best         ; (the farthest's distance)
-                ldx     #g_used
-ps_b4:          tst     0,x
-                bne     ps_f2
-                ldaa    24,x
-                cmpa    ps_best
-                bls     ps_f2
-                staa    ps_best
-ps_f2:          inx
-                cpx     #g_used+24
-                bne     ps_b4
-                bsr     ps_count        ; (candidates: how many that far)
-                stab    ps_cnt
-ps_b5:          jsr     rnd             ; (one of them at random)
-                andb    #31
-                cmpb    ps_cnt
-                bcc     ps_b5
-                stab    ps_k
-                ldx     #g_used         ; (the k'th)
-                clrb
-ps_b6:          tst     0,x
-                bne     ps_f4
-                ldaa    24,x
-                cmpa    ps_best
-                bcs     ps_f4
-                tst     ps_k
-                beq     ps_f5
-                dec     ps_k
-ps_f4:          inx
-                incb
-                bra     ps_b6
-ps_f5:          stab    ps_g
-                bra     ps_b3
-; ps_count: B = the groups not chosen at ps_best or farther
-ps_count:       ldx     #g_used
-                clrb
-pc_b1:          tst     0,x
-                bne     pc_f1
-                ldaa    24,x
-                cmpa    ps_best
-                bcs     pc_f1
-                incb
-pc_f1:          inx
-                cpx     #g_used+24
-                bne     pc_b1
-                rts
-
-RED_F           equ     4               ; (the first floor with red doors: the
-                                        ; ... building's wide from there)
-; ps_place: group ps_g chosen: a door of the group made red (orange)
-; in its floor's slot, every group's distance brought down to its
-; distance from this one
-ps_place:       ldab    ps_g
-                ldx     #g_used
-                abx
-                inc     0,x
-                cmpb    #2*SIDE_F+2     ; (under the center shaft, the hall:
-                bcs     pp_f0           ; ... a group, its two halves used)
-                eorb    #1
-                ldx     #g_used
-                abx
-                inc     0,x
-                eorb    #1
-pp_f0:          lsrb                    ; (its floor's record)
-                stab    ds_f
-                ldaa    #8
-                mul
-                addd    #hb_floor
-                std     ps_f
-                ldx     ps_f            ; the group's doors: left 0 .. split-1,
-                clra                    ; ... right split .. n-1
-                ldab    6,x
-                ldaa    ps_g
-                anda    #1
-                beq     pp_f2
-                ldaa    6,x             ; (right: from split, n - split doors)
-                ldab    3,x
-                subb    6,x
-                bra     pp_f3
-pp_f2:          clra                    ; (left: from 0, split doors)
-pp_f3:          staa    ps_lo
-                stab    ps_k
-pp_b2:          jsr     rnd             ; (one at random)
-                andb    #3
-                cmpb    ps_k
-                bcc     pp_b2
-                addb    ps_lo
-                stab    ds_d
-                jsr     d_bit           ; (red: its bit, its fill)
-                oraa    0,x
-                staa    0,x
-                ldaa    #TXT_ORANGE
-                staa    ds_c
-                clr     ds_w
-                jsr     door_set
-                ldx     #g_used         ; every group's distance: no more
-                clrb                    ; ... than its distance from this
-pp_b4:          stab    ps_k
-                tba                     ; (2 * floors apart)
-                lsra
-                psha
-                ldaa    ps_g
-                lsra
-                staa    ps_cnt
-                pula
-                suba    ps_cnt
-                bcc     pp_f4
-                nega
-pp_f4:          asla
-                staa    ps_cnt
-                ldaa    ps_k            ; (+1 the other side)
-                eora    ps_g
-                anda    #1
-                adda    ps_cnt
-                cmpa    24,x
-                bcc     pp_f5
-                staa    24,x
-pp_f5:          inx
-                ldab    ps_k
-                incb
-                cmpb    #24
-                bcs     pp_b4
-                rts
-; ps_krow: A = a pattern: floor ps_f's knobs' row set to it
-ps_krow:        psha
-                ldx     ps_f
-                ldd     0,x
-                addd    #hb_rows+KNOB_ROW
-                std     ps_d
-                ldx     ps_d
-                pula
-                staa    0,x
-                rts
-
-; ps_copy: B = a pattern, A = a slot: the pattern copied into it
-ps_copy:        psha
-                aslb
-                ldx     #hb_pp
-                abx
-                ldd     0,x
-                std     ps_kl
-                pula
-                ldab    #32
-                mul
-                addd    #hb_slots
-                std     ps_ks
-                ldab    #32
-pcp_b1:         ldx     ps_kl
-                ldaa    0,x
-                inx
-                stx     ps_kl
-                ldx     ps_ks
-                staa    0,x
-                inx
-                stx     ps_ks
-                decb
-                bne     pcp_b1
-                rts
 
 ; d_bit: door ds_d of floor ds_f: X its floor's red bits (fl_red), A its
 ; bit
@@ -1093,21 +867,6 @@ dst_e:
                 staa    1,x
                 inc     pl_n
 dst_r:          rts
-
-; ps_rows: A = a pattern: the door rows of floor ps_f set to it
-ps_rows:        psha                    ; (LDD takes A)
-                ldx     ps_f
-                ldd     0,x
-                addd    #hb_rows
-                std     ps_d
-                ldx     ps_d
-                pula
-                ldab    #DOOR_LINES
-ps_r1:          staa    0,x
-                inx
-                decb
-                bne     ps_r1
-                rts
 
 ; rnd: the next pseudo-random number in D (xorshift 7, 9, 8, as BUMPER
 ; JUMPER's)
@@ -1907,7 +1666,40 @@ smv_nx:         ldx     sp_rec
                 cpx     sp_last
                 beq     smv_r
                 jmp     smv_b1
-smv_r:          jmp     shots_move
+smv_r:          jsr     sp_apart
+                jmp     shots_move
+
+; sp_apart: the hall's floors (under the center shaft: both a floor's
+; enemies walk all of it): two come within 12 pixels, they turn, each
+; away from the other (a figure's third byte, drawn on the pattern, would
+; wipe the other's pixels; and they don't walk through each other)
+sp_apart:       ldx     #spies+2*SREC*(SIDE_F+1)
+spa_b1:         tst     S_DIR,x
+                beq     spa_nx
+                tst     SREC+S_DIR,x
+                beq     spa_nx
+                ldaa    S_POSE,x
+                cmpa    #$FF
+                beq     spa_nx
+                ldaa    SREC+S_POSE,x
+                cmpa    #$FF
+                beq     spa_nx
+                ldab    #1              ; (this one right of the other: it
+                ldaa    S_X,x           ; ... right, the other left)
+                suba    SREC+S_X,x
+                bcc     spa_f1
+                nega
+                negb
+spa_f1:         cmpa    #12
+                bcc     spa_nx
+                stab    S_DIR,x
+                negb
+                stab    SREC+S_DIR,x
+spa_nx:         ldab    #2*SREC
+                abx
+                cpx     #spies+2*SREC*NFLOORS
+                bne     spa_b1
+                rts
 
 ; sp_burst: enemy sp_rec's aim begun: its burst, 0-2 shots after the
 ; first, at random (as ours: three in flight at most, fire's rule)
@@ -2295,11 +2087,23 @@ bs_f0:          ldaa    #TXT_WHITE
                 staa    tx_n
                 ldd     #score
                 jsr     txt_bcd
-                ldx     #TXT_AT(9,13)
+                ldx     #TXT_AT(9,10)
                 ldaa    #3
                 staa    tx_n
                 ldd     #hi
                 jsr     txt_bcd
+                ldaa    lvl             ; (the building: two digits)
+                ldab    #'0'-1
+bs_b1:          incb
+                suba    #10
+                bcc     bs_b1
+                adda    #'0'+10
+                psha
+                tba
+                ldx     #TXT_AT(9,21)
+                jsr     txt_char
+                pula
+                jsr     txt_char
                 ldx     #TXT_AT(9,28)
                 ldaa    lives
                 cmpa    #9
@@ -4298,6 +4102,16 @@ gov_e:          jsr     new_game0
                 clr     lvl
                 jmp     new_bld
 
+; secrets: the red doors placed anew (place_secrets: in SPIESBEG.BIN,
+; loaded at OVL2_BASE, over US_M9: our poses made again after)
+secrets:        ldd     #s_beg
+                jsr     file_ld
+                bcs     scr_r           ; (not there: as they were)
+                jsr     place_secrets
+                jmp     us_mirror
+scr_r:          rts
+s_beg:          fcc     "SPIESBEG"
+
 ; ovl_ld: the overlay (OVL_FILE, at OVL_BASE: the screen's gutter, free
 ; once the van's gone or the game's over; new_bld makes its contents
 ; anew) loaded from the SD card through the MCX BIOS.  Carry: not there
@@ -4337,7 +4151,7 @@ s_van:          fcb     36, SND_TONE
 ; in the center car at the top, the garage shut, everything drawn anew
 new_bld:        inc     lvl
                 jsr     set_level
-                jsr     place_secrets
+                jsr     secrets
                 ldaa    #1
                 staa    si_top
                 staa    top_pend
@@ -6752,7 +6566,7 @@ i               set     i-2
                 cli
                 rts
 
-s_labels:       fcc     "SCORE      HI-SCORE     LIVES"
+s_labels:       fcc     "SCORE   HI-SCORE   BLDG  LIVES"
                 fcb     0
 
 #include "gfx.asm"
@@ -6823,6 +6637,257 @@ vm_b2:          ldx     sp_s
                 bne     vm_b1
                 rts
                 LOW_CHECK
+
+; ------------------------------------------------------------ SPIESBEG
+; SPIESBEG.BIN: at OVL2_BASE (over US_M9, made again after), loaded by
+; secrets when a building's red doors are placed; split off as SPIESEND
+                org     OVL2_BASE
+; place_secrets: every floor's door rows back to its all-blue line; then
+; 4 + level groups chosen (10 at most): the first at random, each next
+; at random among those (not chosen) farthest from all chosen, the
+; distance two a floor apart and one to the other side (simulated over
+; thousands of games: evenest spread, still varied); on each, a door at
+; random made orange-red
+place_secrets:  jsr     mix_seed
+                ldx     #hb_floor       ; (each floor: its slot its door
+                clr     ps_k            ; ... line, its knob line, all blue;
+ps_b0:          stx     ps_f            ; ... its door rows on them; no red)
+                ldab    2,x
+                ldaa    ps_k
+                jsr     ps_copy
+                ldx     ps_f
+                ldab    7,x
+                ldaa    ps_k
+                adda    #NSLOT
+                jsr     ps_copy
+                ldaa    ps_k
+                adda    #HB_SLOT0
+                jsr     ps_rows
+                ldaa    ps_k
+                adda    #HB_SLOT0+NSLOT
+                jsr     ps_krow
+                ldx     #fl_red
+                ldab    ps_k
+                abx
+                clr     0,x
+                inc     ps_k
+                ldx     ps_f
+                ldab    #8
+                abx
+                cpx     #hb_floor+NFLOORS*8
+                bne     ps_b0
+                ldx     #g_used         ; (nothing chosen: distances far;
+ps_b1:          clr     0,x             ; ... the narrow floors' groups out
+                ldaa    #$FF            ; ... of it: no red doors till the
+                staa    24,x            ; ... building's wide)
+                cpx     #g_used+2*RED_F
+                bcc     ps_b1b
+                inc     0,x
+ps_b1b:         inx
+                cpx     #g_used+24
+                bne     ps_b1
+                ldaa    lvl             ; (how many: 4 + level, 10 at most)
+                adda    #4
+                cmpa    #10
+                bls     ps_f0
+                ldaa    #10
+ps_f0:          staa    ps_n
+                staa    reds_left
+ps_b2:          jsr     rnd             ; the first: any group of the wide
+                andb    #31             ; ... floors
+                cmpb    #24
+                bcc     ps_b2
+                cmpb    #2*RED_F
+                bcs     ps_b2
+                stab    ps_g
+ps_b3:          jsr     ps_place        ; place it; then the next
+                dec     ps_n
+                bne     ps_f1
+                clr     pl_n            ; (drawn anew: nothing to paint;
+                ldx     #da_tab         ; ... no door open)
+ps_da:          clr     2,x
+                ldab    #DA_REC
+                abx
+                cpx     #da_tab+4*DA_REC
+                bne     ps_da
+                rts
+ps_f1:          clr     ps_best         ; (the farthest's distance)
+                ldx     #g_used
+ps_b4:          tst     0,x
+                bne     ps_f2
+                ldaa    24,x
+                cmpa    ps_best
+                bls     ps_f2
+                staa    ps_best
+ps_f2:          inx
+                cpx     #g_used+24
+                bne     ps_b4
+                bsr     ps_count        ; (candidates: how many that far)
+                stab    ps_cnt
+ps_b5:          jsr     rnd             ; (one of them at random)
+                andb    #31
+                cmpb    ps_cnt
+                bcc     ps_b5
+                stab    ps_k
+                ldx     #g_used         ; (the k'th)
+                clrb
+ps_b6:          tst     0,x
+                bne     ps_f4
+                ldaa    24,x
+                cmpa    ps_best
+                bcs     ps_f4
+                tst     ps_k
+                beq     ps_f5
+                dec     ps_k
+ps_f4:          inx
+                incb
+                bra     ps_b6
+ps_f5:          stab    ps_g
+                bra     ps_b3
+; ps_count: B = the groups not chosen at ps_best or farther
+ps_count:       ldx     #g_used
+                clrb
+pc_b1:          tst     0,x
+                bne     pc_f1
+                ldaa    24,x
+                cmpa    ps_best
+                bcs     pc_f1
+                incb
+pc_f1:          inx
+                cpx     #g_used+24
+                bne     pc_b1
+                rts
+
+RED_F           equ     4               ; (the first floor with red doors: the
+                                        ; ... building's wide from there)
+; ps_place: group ps_g chosen: a door of the group made red (orange)
+; in its floor's slot, every group's distance brought down to its
+; distance from this one
+ps_place:       ldab    ps_g
+                ldx     #g_used
+                abx
+                inc     0,x
+                cmpb    #2*SIDE_F+2     ; (under the center shaft, the hall:
+                bcs     pp_f0           ; ... a group, its two halves used)
+                eorb    #1
+                ldx     #g_used
+                abx
+                inc     0,x
+                eorb    #1
+pp_f0:          lsrb                    ; (its floor's record)
+                stab    ds_f
+                ldaa    #8
+                mul
+                addd    #hb_floor
+                std     ps_f
+                ldx     ps_f            ; the group's doors: left 0 .. split-1,
+                clra                    ; ... right split .. n-1
+                ldab    6,x
+                ldaa    ps_g
+                anda    #1
+                beq     pp_f2
+                ldaa    6,x             ; (right: from split, n - split doors)
+                ldab    3,x
+                subb    6,x
+                bra     pp_f3
+pp_f2:          clra                    ; (left: from 0, split doors)
+pp_f3:          staa    ps_lo
+                stab    ps_k
+pp_b2:          jsr     rnd             ; (one at random)
+                andb    #3
+                cmpb    ps_k
+                bcc     pp_b2
+                addb    ps_lo
+                stab    ds_d
+                jsr     d_bit           ; (red: its bit, its fill)
+                oraa    0,x
+                staa    0,x
+                ldaa    #TXT_ORANGE
+                staa    ds_c
+                clr     ds_w
+                jsr     door_set
+                ldx     #g_used         ; every group's distance: no more
+                clrb                    ; ... than its distance from this
+pp_b4:          stab    ps_k
+                tba                     ; (2 * floors apart)
+                lsra
+                psha
+                ldaa    ps_g
+                lsra
+                staa    ps_cnt
+                pula
+                suba    ps_cnt
+                bcc     pp_f4
+                nega
+pp_f4:          asla
+                staa    ps_cnt
+                ldaa    ps_k            ; (+1 the other side)
+                eora    ps_g
+                anda    #1
+                adda    ps_cnt
+                cmpa    24,x
+                bcc     pp_f5
+                staa    24,x
+pp_f5:          inx
+                ldab    ps_k
+                incb
+                cmpb    #24
+                bcs     pp_b4
+                rts
+; ps_krow: A = a pattern: floor ps_f's knobs' row set to it
+ps_krow:        psha
+                ldx     ps_f
+                ldd     0,x
+                addd    #hb_rows+KNOB_ROW
+                std     ps_d
+                ldx     ps_d
+                pula
+                staa    0,x
+                rts
+
+; ps_copy: B = a pattern, A = a slot: the pattern copied into it
+ps_copy:        psha
+                aslb
+                ldx     #hb_pp
+                abx
+                ldd     0,x
+                std     ps_kl
+                pula
+                ldab    #32
+                mul
+                addd    #hb_slots
+                std     ps_ks
+                ldab    #32
+pcp_b1:         ldx     ps_kl
+                ldaa    0,x
+                inx
+                stx     ps_kl
+                ldx     ps_ks
+                staa    0,x
+                inx
+                stx     ps_ks
+                decb
+                bne     pcp_b1
+                rts
+
+; ps_rows: A = a pattern: the door rows of floor ps_f set to it
+ps_rows:        psha                    ; (LDD takes A)
+                ldx     ps_f
+                ldd     0,x
+                addd    #hb_rows
+                std     ps_d
+                ldx     ps_d
+                pula
+                ldab    #DOOR_LINES
+ps_r1:          staa    0,x
+                inx
+                decb
+                bne     ps_r1
+                rts
+
+                if      *>OVL2_END+1
+                error   "SPIESBEG's past OVL2_END"
+                endif
 
 ; ------------------------------------------------------------ the overlay
 ; SPIESEND.BIN: at OVL_BASE (the screen's gutter), loaded by ovl_ld when

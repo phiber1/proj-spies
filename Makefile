@@ -27,7 +27,8 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-all: build/spies.bin build/spiesend.bin build/spiesmus.bin build/spiesart.bin
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin
+all: $(GAMEFILES)
 
 build:
 	mkdir -p build
@@ -52,8 +53,8 @@ build/spies.p: build/spies.s
 	cd build && asl -q -L -U spies.s
 # one assembly, two files: the game (its segments) and the overlay (in
 # the screen's gutter), every byte in one or the other
-build/spies.bin build/spiesend.bin &: build/spies.p tools/split.py
-	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL)
+build/spies.bin build/spiesend.bin build/spiesbeg.bin &: build/spies.p tools/split.py
+	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL) -- build/spiesbeg.bin AE00 AE00-AFFF
 
 # the fanfare: sine music (the engine's sdmusic.asm and tools), its data
 # assembled over the enemies' art (spy_art to hb_rows, read from the
@@ -74,11 +75,11 @@ build/spiesart.bin: build/spies.p build/mus_syms.inc tools/split.py
 	python3 tools/split.py --partial $< $@ 0 `python3 tools/syms.py build/spies.lst range`
 
 # Run in the emulator: the SD folder holds the game and its files
-GAMEFILES := build/spies.bin build/spiesend.bin build/spiesmus.bin build/spiesart.bin
 run: $(GAMEFILES)
 	mkdir -p $(SD)
 	cp build/spies.bin $(SD)/SPIES.BIN
 	cp build/spiesend.bin $(SD)/SPIESEND.BIN
+	cp build/spiesbeg.bin $(SD)/SPIESBEG.BIN
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
@@ -86,6 +87,7 @@ run: $(GAMEFILES)
 check: $(GAMEFILES)
 	mkdir -p $(SD)
 	cp build/spiesend.bin $(SD)/SPIESEND.BIN
+	cp build/spiesbeg.bin $(SD)/SPIESBEG.BIN
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	nice -n 19 python3 tests/check.py

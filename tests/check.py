@@ -160,7 +160,7 @@ SCRUNCH = {0: 0x02, 56: 0x00, 60: 0x08, 80: 0x00, 445: 0x04, 470: 0x00}
 # (out on floor 2, right; the car back up a floor below: onto its roof from the right, against
 # the cable; up with it to the top, not getting off: scrunched, dead; the next of us)
 RED = {0: 0x02, 112: 0x00, 114: 0x04, 130: 0x00, 135: 0x01, 137: 0x00, 215: 0x01, 217: 0x00}
-# (the seed set: down to floor 4, out left to its red door's knob, W: in, out; W again in front
+# (the seed set (3: a red door last left of the shaft on floor 4): down to floor 4, out left to its red door's knob, W: in, out; W again in front
 # of it, now blue: a jump)
 def nofoes():
     """keys: no enemies (taken out before anything's drawn), for checks of
@@ -183,7 +183,7 @@ def t_screen():
                                ('scrunched on a roof at the top', ['type:2'], SCRUNCH),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR),
                                ('into a red door and out', ['type:2', f'until:{at("place_secrets")}',
-                                f'poke:{at("seed")},0001'], RED),
+                                f'poke:{at("seed")},0003'], RED),
                                ('an enemy shot, another out of a door', ['type:2', f'until:{at("lp_end")}']
                                 + [f'until:{at("lp_end")},1'] * 10 + [f'poke:{SYM["spies"] + 4*16 + 4:04X},FF',
                                 f'poke:{SYM["spies"] + 4*16 + 7:04X},03'], {})):
@@ -294,7 +294,7 @@ def t_moves():
     t = trace(['type:2'] + nofoes(), JUMPS, 300, [('plr', 16)])
     up = any(u[0][8] for u in t)
     across = any(t[k][0][2] < 56 for k in range(200, 235)) and any(u[0][2] > 72 for u in t[240:300])
-    t = trace(['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'] + nofoes(), RED, 240,
+    t = trace(['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0003'] + nofoes(), RED, 240,
               [('plr', 16), ('p_mode', 1), ('reds_left', 1)])
     went_in = any(u[1][0] == 3 for u in t)
     done = t[0][2][0] - t[-1][2][0] == 1
@@ -388,7 +388,7 @@ def t_score():
                      (('score', 3), ('lives', 1), ('lvl', 1), ('p_mode', 1), ('sc_ph', 1))]
         ms = mems(run(cmds))
         return [ms[5*k:5*k+5] for k in range(n)]
-    seed = ['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0001'] + nofoes()
+    seed = ['type:2', f'until:{at("place_secrets")}', f'poke:{at("seed")},0003'] + nofoes()
     door = trace(seed, RED, 240)[-1][0].hex()
     bonus = trace(['type:2'] + nofoes() + [f'poke:{at("reds_left")},00'],
                   {0: 0x02, 228: 0x00, 232: 0x08, 300: 0x00, 302: 0x02}, 760)[-1][0].hex()
@@ -407,8 +407,8 @@ def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')
     ok, detail = True, []
     for level in range(1, 7):
-        keys = ['frames:10'] + ['type:L', 'frames:30'] * (level - 1)
-        ms = mems(run(keys + ['frames:10', f'mem:{rows_sym},{HB_ROWS}', f'mem:{slots_sym},768']))
+        keys = ['frames:10'] + ['type:L', 'frames:60'] * (level - 1)   # (the doors: loaded, placed)
+        ms = mems(run(keys + ['frames:40', f'mem:{rows_sym},{HB_ROWS}', f'mem:{slots_sym},768']))
         rows, slots = ms[0], ms[1]
         P = PATS + [slots[i*32:i*32+32] for i in range(24)]
         groups, narrow = [], 0

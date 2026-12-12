@@ -10,10 +10,11 @@ interface, on an NTSC TV (artifact colors). You can also use the
 [VMC10 for Linux](https://github.com/phiber1/vmc10-linux) emulator with
 `--mcx32sd --8k`.
 
-Put `SPIES.BIN`, `SPIESEND.BIN`, `SPIESMUS.BIN` and `SPIESART.BIN` on the
-SD card, then `LOADM"SPIES"` and `EXEC`. The game loads the others
-itself: the end of a building and the game over, the fanfare (two-voice
-sine music), and the enemies' art again after it.
+Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESMUS.BIN` and
+`SPIESART.BIN` on the SD card, then `LOADM"SPIES"` and `EXEC`. The game
+loads the others itself: a building's start (its red doors placed), its
+end and the game over, the fanfare (two-voice sine music), and the
+enemies' art again after it.
 
 ## So far
 
