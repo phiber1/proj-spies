@@ -1913,8 +1913,10 @@ dg_nx:          ldx     sp_s
                 cpx     #shots+NPOOL*HREC
                 beq     dg_no
                 jmp     dg_b1
-dg_no:          clc
-                rts
+dg_no:          ldx     sp_rec          ; (X its record again: the walk and
+                clc                     ; ... the pose after write through
+                rts                     ; ... it; was the shots' end: the
+                                        ; ... floors' door slots after them)
 
 ; fire: enemy sp_rec fires, if one of its three shots is free: from its
 ; front, at its chest, its way
@@ -4254,6 +4256,7 @@ s_van:          fcb     36, SND_TONE
 ; enemies (none on the top floor at first), the cars as they began, us
 ; in the center car at the top, the garage shut, everything drawn anew
 new_bld:        inc     lvl
+                inc     st_d            ; (the bar: BLDG at once)
                 jsr     set_level
                 jsr     secrets
                 ldaa    #1
