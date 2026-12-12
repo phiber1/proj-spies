@@ -60,10 +60,15 @@ BAR             equ     16              ; the bar's lines at the top
 OVL_BASE        equ     $5800           ; the overlay (SPIESEND.BIN): in the
 OVL_END         equ     $5BFF           ; ... screen's gutter (see ovl_ld),
 OVL_NEWS        equ     OVL_BASE        ; ... its entries: the news,
-OVL_STEP        equ     OVL_BASE+3      ; ... an update of it or of GAME
-OVL_OVER        equ     OVL_BASE+6      ; ... OVER, GAME OVER
+OVL_STEP        equ     OVL_BASE+3      ; ... an update of it
 OVL2_BASE       equ     $AE00           ; the level's start (SPIESBEG.BIN):
 OVL2_END        equ     $AFFF           ; ... above the program (see secrets)
+OVL3_ORG        equ     $C000           ; GAME OVER and the best score
+OVL3_HI         equ     OVL2_BASE       ; ... (SPIESOVR.BIN): assembled out
+OVL3_STEP       equ     OVL2_BASE+3     ; ... of the way, run where
+OVL3_OVER       equ     OVL2_BASE+6     ; ... SPIESBEG does (see go_ld)
+HI_SIZE         equ     6               ; SPIES.HI: its bytes, the SD file
+HI_FILE         equ     1               ; ... number it's opened as
 VIEW            equ     192-BAR         ; the building's lines shown
 STEP_VIEW       equ     3*HB_FLOOR_H    ; a scroll: three floors
 MAX_TOP         equ     HB_ROWS-VIEW    ; (the garage in view: the way down
@@ -425,7 +430,13 @@ PROF            macro   n
 start:          sei
                 lds     #STACK_TOP
                 jsr     gfx_init
-                ldaa    #1              ; nothing drawn yet
+                clr     hi              ; (the best: SPIES.HI's, if it's
+                clr     hi+1            ; ... there; else none yet)
+                clr     hi+2
+                jsr     go_ld
+                bcs     st_f0
+                jsr     OVL3_HI
+st_f0:          ldaa    #1              ; nothing drawn yet
                 staa    first
                 ldd     FRC             ; (a new game's secrets: from the
                 oraa    #1              ; ... time, never 0)
@@ -451,10 +462,8 @@ start:          sei
                 jsr     us_mirror       ; (our poses facing left: made, after
                                         ; ... the random placings: their
                                         ; ... times as before)
-                ldd     #0              ; (the best: none yet; the updates'
-                std     hi              ; ... count from 0: the cars' waits
-                staa    hi+2            ; ... the same every time)
-                staa    tick
+                clra                    ; (the updates' count from 0: the
+                staa    tick            ; ... cars' waits the same every time)
                 staa    art_gone        ; (the enemies' art: as loaded)
                 jsr     new_game0       ; (the score, the lives)
                 ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
@@ -4190,8 +4199,12 @@ psc_4:          cmpa    #4              ; (4: away, left, off the screen)
                 bcs     psc_new0        ; ... there: the next building)
                 jsr     OVL_NEWS
                 jmp     pm_end
-psc_5:          jsr     OVL_STEP        ; (5 the news, 10 GAME OVER: the
-                bcc     psc_e           ; ... overlay's; carry: over, A 0:
+psc_5:          ldx     #OVL_STEP       ; (5 the news, 10 GAME OVER: the
+                cmpa    #10             ; ... overlays'; carry: over, A 0:
+                bne     psc_f5
+                ldx     #OVL3_STEP
+psc_f5:         jsr     0,x
+                bcc     psc_e
                 tsta                    ; ... the next building, else a
                 beq     psc_new0        ; ... new game)
                 jsr     new_game0
@@ -4201,9 +4214,9 @@ psc_e:          jmp     pm_end
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
 ; there: a new game at once)
-g_over:         jsr     ovl_ld
+g_over:         jsr     go_ld
                 bcs     gov_e
-                jmp     OVL_OVER
+                jmp     OVL3_OVER
 gov_e:          jsr     new_game0
                 clr     lvl
                 jmp     new_bld
@@ -4243,6 +4256,11 @@ ol_b1:          clr     0,x             ; ... mode)
                 ldx     #ovl_pb
                 jmp     MCX_BIOS
 s_ovl:          fcc     "SPIESEND"
+; go_ld: SPIESOVR.BIN (GAME OVER, the best score) loaded at OVL2_BASE;
+; carry: not there
+go_ld:          ldd     #s_go
+                bra     file_ld
+s_go:           fcc     "SPIESOVR"
 s_art:          fcc     "SPIESART"
 
 s_door:         fcb     4, SND_NOISE
@@ -7010,12 +7028,11 @@ ps_r1:          staa    0,x
 
 ; ------------------------------------------------------------ the overlay
 ; SPIESEND.BIN: at OVL_BASE (the screen's gutter), loaded by ovl_ld when
-; the van's gone (the news) or the game's over; assembled with the game
-; (its symbols), split off by tools/split.py.  Its entries: a jump each
+; the van's gone (the news); assembled with the game (its symbols),
+; split off by tools/split.py.  Its entries: a jump each
                 org     OVL_BASE
                 jmp     ov_news
                 jmp     ov_step
-                jmp     ov_over
 ; ov_news: the news up; the fanfare (sine music, the whole CPU:
 ; SPIESMUS.BIN over the enemies' art, put back by new_bld); then the bonus
 ; on the score, a ding; then a while (or SPACE)
@@ -7034,13 +7051,9 @@ s_ding:         fcb     12, SND_TONE    ; (a ding: G6)
                 fdb     285, 0
                 fcb     0
 s_mus:          fcc     "SPIESMUS"
-; ov_step: an update of the news (sc_ph 5) or GAME OVER (10): carry
-; clear, on; set, over (A: 0 the next building, 1 a new game)
-ov_step:        ldaa    sc_ph
-                cmpa    #10             ; (10: the game over)
-                beq     psc_ov
-                                        ; (5: the news a while, or SPACE)
-                dec     sc_t
+; ov_step: an update of the news (sc_ph 5): carry clear, on; set, over
+; (A 0: the next building)
+ov_step:        dec     sc_t            ; (the news a while, or SPACE)
                 beq     psc_new
                 tst     pm_fire
                 bne     psc_new
@@ -7049,46 +7062,6 @@ ov_step:        ldaa    sc_ph
 psc_new:        clra                    ; (over: the next building)
                 sec
                 rts
-
-psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
-                beq     psc_ng          ; ... a new game)
-                tst     pm_fire
-                bne     psc_ng
-                clc
-                rts
-psc_ng:         ldaa    #1              ; (over: a new game)
-                sec
-                rts
-
-
-; ov_over: GAME OVER, big, mid-view (a sad sound), a while, then a new
-; game
-ov_over:        ldaa    #4
-                staa    p_mode
-                ldaa    #10
-                staa    sc_ph
-                ldaa    #150
-                staa    sc_t
-                ldx     #TXT_AT(BAR+58,9)   ; (a black box round it: 8 lines,
-                ldd     #13*256+26          ; ... 2 bytes, each side)
-                jsr     box_clr
-                ldaa    #TXT_ORANGE
-                staa    txt_col
-                ldx     #TXT_AT(BAR+66,11)
-                ldd     #s_over
-                jsr     txt_str2
-                ldx     #s_gover
-                ldaa    #9
-                jmp     snd_play
-s_gover:        fcb     8, SND_TONE
-                fdb     1356, 0
-                fcb     8, SND_TONE
-                fdb     1520, 0
-                fcb     8, SND_TONE
-                fdb     1708, 0
-                fcb     20, SND_TONE
-                fdb     2283, 30
-                fcb     0
 
 ; sc_news: BUILDING n CLEARED / MISSION ACCOMPLISHED!, big, mid-view
 sc_news:        ldx     #s_bld          ; ("BUILDING ", n, " CLEARED")
@@ -7259,13 +7232,184 @@ s_bonus:        fcc     "BONUS "
                 fcb     0
 s_10k:          fcc     "10000"
                 fcb     0
-s_over:         fcc     "GAME OVER"
-                fcb     0
 ; the getaway's sounds: the van's door, its engine pulling away, the news
 #include "sdmusic.asm"
                 if      *>OVL_END+1
                 error   "the overlay's past OVL_END"
                 endif
+
+; ------------------------------------------------------------ SPIESOVR
+; SPIESOVR.BIN: GAME OVER and the best score (SPIES.HI), run at OVL2_BASE
+; (where SPIESBEG runs, over US_M9: made again by new_bld), assembled at
+; OVL3_ORG out of SPIESBEG's way; loaded by go_ld at the start (the best
+; read) and when the game's over.  Its entries: a jump each
+                org     OVL3_ORG
+                phase   OVL2_BASE
+                jmp     hi_load
+                jmp     go_step
+                jmp     ov_over
+; go_step: an update of GAME OVER (sc_ph 10): carry clear, on; set,
+; over (A 1: a new game)
+go_step:
+psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
+                beq     psc_ng          ; ... a new game)
+                tst     pm_fire
+                bne     psc_ng
+                clc
+                rts
+psc_ng:         ldaa    #1              ; (over: a new game)
+                sec
+                rts
+
+
+; ov_over: GAME OVER, big, mid-view (a sad sound), a while, then a new
+; game
+ov_over:        jsr     hi_new          ; (a new best: saved)
+                ldaa    #4
+                staa    p_mode
+                ldaa    #10
+                staa    sc_ph
+                ldaa    #150
+                staa    sc_t
+                ldx     #TXT_AT(BAR+58,9)   ; (a black box round it: 8 lines,
+                ldd     #13*256+26          ; ... 2 bytes, each side)
+                jsr     go_box
+                ldaa    #TXT_ORANGE
+                staa    txt_col
+                ldx     #TXT_AT(BAR+66,11)
+                ldd     #s_over
+                jsr     txt_str2
+                ldx     #s_gover
+                ldaa    #9
+                jmp     snd_play
+s_gover:        fcb     8, SND_TONE
+                fdb     1356, 0
+                fcb     8, SND_TONE
+                fdb     1520, 0
+                fcb     8, SND_TONE
+                fdb     1708, 0
+                fcb     20, SND_TONE
+                fdb     2283, 30
+                fcb     0
+s_over:         fcc     "GAME OVER"
+                fcb     0
+; go_box: X = a screen place, A = bytes across, B = lines: all black
+go_box:         staa    sp_t
+gbx_b1:         ldaa    sp_t
+                pshx
+gbx_b2:         clr     0,x
+                inx
+                deca
+                bne     gbx_b2
+                pulx
+                pshb
+                ldab    #ROW_BYTES
+                abx
+                pulb
+                decb
+                bne     gbx_b1
+                rts
+
+; ---- the best score
+; In SPIES.HI on the SD card: "HS", the score (3 BCD bytes), a checksum
+; (the sum of the five), as the other games keep theirs.  Read at start,
+; written when a game ends with a new best, through the MCX32-SD BIOS's
+; data-file calls; a missing or bad file is 0, card errors are ignored.
+hi_pb:          ldx     #ovl_pb         ; (the parameter block: zeros, then
+                ldab    #PB_SIZE        ; ... the name, A = access | file)
+hp_b1:          clr     0,x
+                inx
+                decb
+                bne     hp_b1
+                staa    ovl_pb+PB_MODE
+                ldd     #s_hifile
+                std     ovl_pb+PB_NAME
+                ldaa    #S_HIFILE_LEN
+                staa    ovl_pb+PB_NLEN
+                ldd     #hi_buf
+                std     ovl_pb+PB_BUF
+                ldd     #HI_SIZE
+                std     ovl_pb+PB_LEN
+                rts
+hi_bios:        clra                    ; (B = the function)
+                ldx     #ovl_pb
+                jmp     MCX_BIOS
+hi_load:        ldaa    #HI_FILE        ; (closed first, as BASIC does)
+                bsr     hi_pb
+                ldab    #BIOS_CLOSE
+                bsr     hi_bios
+                ldaa    #PB_IN|HI_FILE
+                bsr     hi_pb
+                ldab    #BIOS_OPEN
+                bsr     hi_bios
+                bcs     hl_r            ; (none yet: 0)
+                ldab    #BIOS_READ
+                bsr     hi_bios
+                ldaa    #HI_FILE
+                staa    ovl_pb+PB_MODE
+                ldab    #BIOS_CLOSE
+                bsr     hi_bios
+                ldd     hi_buf          ; (ours, and whole?)
+                subd    #'H'*256+'S'
+                bne     hl_r
+                bsr     hi_sum
+                cmpa    hi_buf+5
+                bne     hl_r
+                ldd     hi_buf+2
+                std     hi
+                ldaa    hi_buf+4
+                staa    hi+2
+hl_r:           rts
+hi_sum:         ldx     #hi_buf         ; (A = the sum of the first five)
+                clra
+                ldab    #5
+hs_b1:          adda    0,x
+                inx
+                decb
+                bne     hs_b1
+                rts
+; hi_new: the game's over: a score that's the best (not 0) saved
+hi_new:         ldd     score
+                subd    hi
+                bne     hl_r
+                ldaa    score+2
+                cmpa    hi+2
+                bne     hl_r
+                ldd     score
+                bne     hi_save
+                tst     score+2
+                beq     hl_r
+hi_save:        ldd     #'H'*256+'S'
+                std     hi_buf
+                ldd     hi
+                std     hi_buf+2
+                ldaa    hi+2
+                staa    hi_buf+4
+                bsr     hi_sum
+                staa    hi_buf+5
+                ldaa    #HI_FILE
+                jsr     hi_pb
+                ldab    #BIOS_CLOSE
+                jsr     hi_bios
+                ldaa    #PB_OUT|HI_FILE ; (made if it's new)
+                jsr     hi_pb
+                ldab    #BIOS_OPEN
+                jsr     hi_bios
+                bcs     hv_r
+                ldab    #BIOS_WRITE
+                jsr     hi_bios
+                ldaa    #PB_OUT|HI_FILE ; (an output file's close)
+                staa    ovl_pb+PB_MODE
+                ldab    #BIOS_CLOSE
+                jmp     hi_bios
+hv_r:           rts
+s_hifile:       fcc     "SPIES.HI"
+S_HIFILE_LEN    equ     *-s_hifile
+hi_buf:         fcb     0, 0, 0, 0, 0, 0
+                if      *>OVL2_END+1
+                error   "SPIESOVR's past OVL2_END"
+                endif
+                dephase
                 if      (CPV_L<>SIDE_L_B)||(CPV_C<>SHAFT_B)||(CPV_R<>SIDE_R_B)
                 error   "CPV_L, CPV_C, CPV_R: not the building's shafts"
                 endif

@@ -384,7 +384,8 @@ def t_getaway():
 def t_score():
     """the score and the lives: a red door 500; the getaway's bonus 1,000
     (building 1); 9,900 and a red door: past 10,000, a life more; dead with
-    none in reserve: GAME OVER, then a new game (building 1, 2 lives, 0)"""
+    none in reserve: GAME OVER, then a new game (building 1, 2 lives, 0);
+    a best of 12,340 at the game's end: SPIES.HI written, read at a start"""
     def trace(keys, script, n):
         cmds = keys + [f'until:{at("lp_end")}']
         for k in range(n):
@@ -399,13 +400,19 @@ def t_score():
     life = trace(seed + [f'poke:{at("score")},009900'], RED, 240)[-1][1][0]
     fall = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
             345: 0x05, 347: 0x00}
-    t = trace(['type:2'] + nofoes() + [f'poke:{at("lives")},00'], fall, 800)
+    hif = os.path.join(ROOT, 'build', 'sd', 'SPIES.HI')
+    if os.path.exists(hif): os.remove(hif)
+    t = trace(['type:2'] + nofoes() + [f'poke:{at("lives")},00', f'poke:{at("score")},012340',
+                                       f'poke:{at("st_d")},01'], fall, 800)
+    saved = open(hif, 'rb').read().hex() if os.path.exists(hif) else 'none'
+    read = mems(run(['frames:20', f'mem:{at("hi")},3']))[0].hex()
+    if os.path.exists(hif): os.remove(hif)
     ov = next((k for k in range(800) if t[k][4][0] == 10), None)
     new = next((k for k in range(ov, 800) if t[k][3][0] == 0), None) if ov else None
     fresh = bool(new) and t[new][1][0] == 2 and t[new][2][0] == 1 and t[new][0] == b'\0\0\0'
-    ok = door == '000500' and bonus == '001000' and life == 3 and fresh
+    ok = door == '000500' and bonus == '001000' and life == 3 and fresh and saved == '4853012340ff' and read == '012340'
     check('score', ok, f'a red door: {door}; the bonus: {bonus}; past 10,000: {life} lives; game over, then a new '
-          f'game {fresh}')
+          f'game {fresh}; SPIES.HI {saved}, read back {read}')
 
 def t_secrets():
     rows_sym, slots_sym = at('hb_rows'), at('hb_slots')

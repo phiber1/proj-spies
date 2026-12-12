@@ -27,7 +27,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin
 all: $(GAMEFILES)
 
 build:
@@ -53,8 +53,8 @@ build/spies.p: build/spies.s
 	cd build && asl -q -L -U spies.s
 # one assembly, two files: the game (its segments) and the overlay (in
 # the screen's gutter), every byte in one or the other
-build/spies.bin build/spiesend.bin build/spiesbeg.bin &: build/spies.p tools/split.py
-	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL) -- build/spiesbeg.bin AE00 AE00-AFFF
+build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesovr.bin &: build/spies.p tools/split.py
+	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL) -- build/spiesbeg.bin AE00 AE00-AFFF -- build/spiesovr.bin AE00 C000-C1FF@AE00
 
 # the fanfare: sine music (the engine's sdmusic.asm and tools), its data
 # assembled over the enemies' art (spy_art to hb_rows, read from the
@@ -82,6 +82,7 @@ run: $(GAMEFILES)
 	cp build/spiesbeg.bin $(SD)/SPIESBEG.BIN
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
+	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
 
 check: $(GAMEFILES)
@@ -90,6 +91,8 @@ check: $(GAMEFILES)
 	cp build/spiesbeg.bin $(SD)/SPIESBEG.BIN
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
+	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
+	rm -f $(SD)/SPIES.HI
 	nice -n 19 python3 tests/check.py
 
 clean:

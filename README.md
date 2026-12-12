@@ -10,11 +10,12 @@ interface, on an NTSC TV (artifact colors). You can also use the
 [VMC10 for Linux](https://github.com/phiber1/vmc10-linux) emulator with
 `--mcx32sd --8k`.
 
-Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESMUS.BIN` and
-`SPIESART.BIN` on the SD card, then `LOADM"SPIES"` and `EXEC`. The game
-loads the others itself: a building's start (its red doors placed), its
-end and the game over, the fanfare (two-voice sine music), and the
-enemies' art again after it.
+Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESOVR.BIN`,
+`SPIESMUS.BIN` and `SPIESART.BIN` on the SD card, then `LOADM"SPIES"`
+and `EXEC`. The game loads the others itself: a building's start (its
+red doors placed), its end, the game over and the high score, the
+fanfare (two-voice sine music), and the enemies' art again after it.
+The high score is kept in `SPIES.HI` on the card.
 
 ## So far
 
@@ -65,7 +66,8 @@ reserve; with none left, the game's over.
 **Score:** 100 an enemy, 500 a red door, and a bonus for each building
 cleared (1,000 times its number, 10,000 at most). A life more at 10,000
 points, then every 5,000. The bar at the top shows the score, the
-high score (since the program was loaded) and the lives. The top floor, where you begin, has
+high score (saved to the SD card when a game ends with a new one), the
+building's number and the lives. The top floor, where you begin, has
 no enemies at first. Enemies fire bursts of one to three shots (three in
 flight at most, as yours).
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the
