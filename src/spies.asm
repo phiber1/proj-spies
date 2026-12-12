@@ -6703,11 +6703,15 @@ s_hit:          fcb     3, SND_NOISE
 s_jump:         fcb     6, SND_TONE
                 fdb     1100, -90
                 fcb     0
-s_creak:        fcb     16, SND_TONE    ; (as long as the door's opening)
-                fdb     3000, -75
+s_creak:        fcb     8, SND_NOISE    ; (a door opening: a hushed whoosh)
+                fdb     3200, -180
                 fcb     0
-s_shut:         fcb     2, SND_NOISE
-                fdb     2600, 0
+s_shut:         fcb     1, SND_NOISE    ; (a door shut: its latch, tk-tk)
+                fdb     700, 0
+                fcb     2, SND_REST
+                fdb     0, 0
+                fcb     1, SND_NOISE
+                fdb     1100, 0
                 fcb     0
 s_got:          fcb     4, SND_TONE
                 fdb     339, 0          ; (E6)
