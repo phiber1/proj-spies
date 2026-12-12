@@ -5313,7 +5313,10 @@ m_draw:         ldx     sp_rec
                 aba
                 ldab    #96
                 mul
-                addd    #spy_art
+                tst     S_DT,x          ; (dying: pose 10 of edie_art's
+                bpl     md_f1           ; ... base, as spies_draw's)
+                addd    #edie_art-10*384-spy_art
+md_f1:          addd    #spy_art
                 std     sp_art
                 ldd     S_OT,x          ; (its lines on the view)
                 std     sp_t
