@@ -61,11 +61,11 @@ build/spies.bin build/spiesend.bin build/spiesbeg.bin &: build/spies.p tools/spl
 # listing by tools/syms.py); the art itself again, for after it
 build/sdopt: $(ENGINE)/tools/sdopt.c | build
 	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lm
-build/fanfare_tun.inc: tunes/fanfare.tun $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
-	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_fanfare > $@
+build/%_tun.inc: tunes/%.tun $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
+	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_$* > $@
 build/mus_syms.inc: build/spies.p tools/syms.py
 	python3 tools/syms.py build/spies.lst inc > $@
-build/spiesmus.s: src/music.asm build/fanfare_tun.inc build/mus_syms.inc
+build/spiesmus.s: src/music.asm build/fanfare_tun.inc build/blip_tun.inc build/ding_tun.inc build/mus_syms.inc
 	$(CC) $(CPPFLAGS) $< -o $@
 build/spiesmus.p: build/spiesmus.s
 	cd build && asl -q -L -U spiesmus.s
@@ -96,4 +96,4 @@ clean:
 	rm -rf build
 
 .PHONY: all run check clean
-.PRECIOUS: build/spies.s build/spies.p
+.PRECIOUS: build/spies.s build/spies.p build/%_tun.inc

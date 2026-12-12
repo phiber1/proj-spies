@@ -217,6 +217,10 @@ sc_t            rmb     1
 ovl_pb          rmb     PB_SIZE         ; the overlay's load: the BIOS's block
 art_gone        rmb     1               ; the enemies' art under the fanfare
 sg_sp           rmb     2               ; sg_draw: the art's place, a moment
+tl_st           rmb     3               ; the bonus tally: a step (BCD), the
+tl_lv           rmb     1               ; ... lives before, steps left, SPACE
+tl_n            rmb     1
+tl_q            rmb     1
 ca_oy           rmb     2*NCAR          ; car_absorb: each car's top before,
 ca_lo           rmb     2*NCAR          ; ... the rows its edge swept (lo,
 ca_hi           rmb     2*NCAR          ; ... past hi: 0 none), the car, its
@@ -4358,18 +4362,20 @@ gc_b1:          staa    0,x
                 ldaa    #8
                 jmp     snd_play
 gc_r:           rts
-; s_open: the way down open: two heavy clunks (a lock), then a long
-; rising sweep
-s_open:         fcb     3, SND_NOISE
-                fdb     900, 0
+; s_open: the way down open: a rumble going deeper (noise, slowing),
+; then a rising minor arpeggio (A5 C6 E6, A6 held): like nothing else
+s_open:         fcb     20, SND_NOISE
+                fdb     900, 40
                 fcb     4, SND_REST
                 fdb     0, 0
-                fcb     3, SND_NOISE
-                fdb     900, 0
-                fcb     6, SND_REST
-                fdb     0, 0
-                fcb     30, SND_TONE
-                fdb     2400, -50
+                fcb     4, SND_TONE
+                fdb     508, 0
+                fcb     4, SND_TONE
+                fdb     428, 0
+                fcb     4, SND_TONE
+                fdb     339, 0
+                fcb     14, SND_TONE
+                fdb     254, 0
                 fcb     0
 
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
@@ -6908,7 +6914,7 @@ ov_news:        ldaa    #60             ; (2 s after the bonus)
                 bcs     on_b            ; (not there: no fanfare)
                 ldaa    #1
                 staa    art_gone
-                ldx     #spy_art        ; (the tune: first in the file)
+                ldx     spy_art         ; (the fanfare: the file's first)
                 jsr     sdm_play
 on_b:           jmp     sc_bonus
 s_ding:         fcb     12, SND_TONE    ; (a ding: G6)
@@ -7021,19 +7027,14 @@ snw_b0:         asla
                 asla
                 asla
                 staa    bonus+1
-snw_b9:         ldx     #bonus
-                jsr     add_pts
-                jsr     bar_show
-                ldx     #s_ding         ; (an extra life's jingle over it)
-                ldaa    #5
-                jsr     snd_play
-                ldx     #TXT_AT(BAR+96,10)
+snw_b9:         ldx     #TXT_AT(BAR+96,10)  ; (BONUS n000 first)
                 ldd     #s_bonus
                 jsr     txt_str2
                 tst     bonus
                 beq     snw_b8
                 ldd     #s_10k
-                jmp     txt_str2
+                jsr     txt_str2
+                bra     snw_tl
 snw_b8:         pshx                    ; (its 4 digits: n000)
                 ldx     #s_bld
                 ldaa    bonus+1
@@ -7050,7 +7051,58 @@ snw_b8:         pshx                    ; (its 4 digits: n000)
                 clr     4,x
                 pulx
                 ldd     #s_bld
-                jmp     txt_str2
+                jsr     txt_str2
+; then its tally: on the score a tenth at a time, a sine blip each (the
+; music loaded: SPIESMUS.BIN), a chord at the end (else a square ding);
+; SPACE: the rest at once.  An extra life: its jingle after
+snw_tl:         clr     tl_st
+                clr     tl_st+2
+                ldaa    bonus+1         ; (a tenth: a digit down)
+                lsra
+                lsra
+                lsra
+                lsra
+                ldab    bonus
+                aslb
+                aslb
+                aslb
+                aslb
+                aba
+                staa    tl_st+1
+                ldaa    lives
+                staa    tl_lv
+                clr     tl_q
+                ldaa    #10
+                staa    tl_n
+tl_b1:          ldx     #tl_st
+                jsr     add_pts
+                jsr     bar_show
+                tst     art_gone
+                beq     tl_f1
+                tst     tl_q
+                bne     tl_f1
+                ldx     spy_art+2       ; (the blip)
+                jsr     sdm_play
+                bcc     tl_f1
+                inc     tl_q            ; (SPACE: no more)
+tl_f1:          dec     tl_n
+                bne     tl_b1
+                ldaa    lives
+                cmpa    tl_lv
+                bne     tl_life
+                tst     tl_q
+                bne     tl_r
+                tst     art_gone
+                beq     tl_sq
+                ldx     spy_art+4       ; (the chord)
+                jmp     sdm_play
+tl_sq:          ldx     #s_ding
+                ldaa    #5
+                jmp     snd_play
+tl_life:        ldx     #s_life
+                ldaa    #7
+                jmp     snd_play
+tl_r:           rts
 ; box_clr: X = a screen place, A = bytes across, B = lines: all black
 box_clr:        staa    sp_t
 bxc_b1:         ldaa    sp_t
