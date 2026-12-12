@@ -4067,7 +4067,7 @@ tc_r:           rts
 ; in (gone: its door's thud), it drives off left (its engine), off the
 ; screen; then BUILDING n CLEARED / MISSION ACCOMPLISHED! (a fanfare),
 ; a while (or SPACE); then the next building
-VAN_X0          equ     62              ; (the van's x, waiting: its right
+VAN_X0          equ     70              ; (the van's x, waiting: its right
 VAN_ROW         equ     HB_STREET+ST_ROWS+44-2*VAN_H   ; ... end by the right
                                         ; ... shaft; its rows on the garage
                                         ; ... floor)
@@ -6565,9 +6565,9 @@ pm_r:           rts
 ; cpv1-cpv7: the same, leaving alone the words of the cars in the set
 ; (bit 0 left: bytes SIDE_L_B..+3, 1 center: SHAFT_B.., 2 right:
 ; SIDE_R_B..): the stack stepped past them
-CPV_L           equ     2               ; (the shafts' first bytes, known
+CPV_L           equ     0               ; (the shafts' first bytes, known
 CPV_C           equ     14              ; ... here: checked against the
-CPV_R           equ     26              ; ... building's at the end)
+CPV_R           equ     28              ; ... building's at the end)
 cp_tab:         fdb     cp_line, cpv1, cpv2, cpv3, cpv4, cpv5, cpv6, cpv7
 CPV             macro   m
                 sei
@@ -6900,8 +6900,8 @@ s_over:         fcc     "GAME OVER"
                 if      (VAN_S2<US_M8+384)||(VAN_S2+VAN_H*VAN_B>$5C00)
                 error   "VAN_S2: not in the gutter's free end"
                 endif
-                if      VAN_X0<>104-2-VAN_PX
-                error   "VAN_X0: the van's right end by the right shaft (104-2-VAN_PX)"
+                if      VAN_X0<>SIDE_R_B*4-2-VAN_PX
+                error   "VAN_X0: the van's right end by the right shaft (SIDE_R_B*4-2-VAN_PX)"
                 endif
                 if      (NFLOORS<>12)||(NSLOT<>12)
                 error   "g_used, fl_red, hb_slots: sized for 12 floors, a slot each"

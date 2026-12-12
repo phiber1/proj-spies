@@ -29,9 +29,10 @@ GARAGE = 0              # ... shaft shut: the way down, till it opens), the
 GARAGE_X = 44           # ... garage (open at the left all the way up: the
 BSLAB = 4               # ... van's way out), its floor: a floor's height
 SHAFT_L, SHAFT_R = 56, 72   # the elevator shaft: pixels SHAFT_L .. SHAFT_R-1
+HALL_DOORS = 6          # (the hall's doors, under the center shaft)
 SIDE_F = 8              # the floors from here down: a shaft each side too;
                         # ... the center one ends here (below: a hall of doors)
-SIDES = [(8, 24), (104, 120)]
+SIDES = [(0, 16), (112, 128)]   # (at the building's walls: the screen's edges)
 DOOR_W, DOOR_STEP = 10, 13
 KNOB_ROW = 22           # the door rows' row with the knobs (one below the
                         # ... middle): two pixels in from the border, on the
@@ -43,7 +44,8 @@ K, B, O, W = 0, 1, 2, 3
 
 def margin(f):
     """the building's margin (pixels each side) on floor f (0 = top)"""
-    return 24 if f < 4 else 12 if f < 8 else 4
+    return 16 if f < 4 else 4 if f < 8 else 0     # (a player's width past the
+                                                  # ... last doors: room to crouch)
 
 
 def shafts(f):
@@ -58,10 +60,11 @@ def doors(f):
     m = margin(f)
     edges = [m] + [e for s in sorted(shafts(f)) for e in s] + [128 - m]
     out = []
-    pad = 2 if f > SIDE_F else 3        # (the hall under the center shaft:
-    for a, b in zip(edges[0::2], edges[1::2]):      # ... six doors, closer
-        a, b = a + pad, b - pad                     # ... to its ends)
+    for a, b in zip(edges[0::2], edges[1::2]):
+        a, b = a + 3, b - 3
         n = (b - a + 3) // DOOR_STEP
+        if f > SIDE_F:                  # (the hall under the center shaft:
+            n = min(n, HALL_DOORS)      # ... six doors, room either end)
         if n <= 0:
             continue
         x = a + (b - a - (n * DOOR_STEP - 3)) // 2
