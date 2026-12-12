@@ -214,6 +214,11 @@ sc_ph           rmb     1               ; the getaway: its phase, updates left
 sc_t            rmb     1
 ovl_pb          rmb     PB_SIZE         ; the overlay's load: the BIOS's block
 art_gone        rmb     1               ; the enemies' art under the fanfare
+sg_sp           rmb     2               ; sg_draw: the art's place, a moment
+hc_n            rmb     2               ; sh_cable: the shot's new x, it,
+hc_s            rmb     2               ; ... the car, its shaft's top row
+hc_t            rmb     2
+hc_r            rmb     2
 van_x           rmb     1               ; the van: its x (signed), as drawn,
 van_ox          rmb     1               ; ... drawn at all
 van_ok          rmb     1
@@ -2382,13 +2387,72 @@ shm_l:          subd    d_spd
                 bcs     shm_off
                 cmpa    H_MIN,x
                 bcs     shm_off
-shm_s:          std     H_X,x
+shm_s:          ldab    H_OWN,x         ; (ours: stopped by a cable)
+                incb
+                bne     shm_s1
+                ldab    H_XF,x          ; (B again: the fraction)
+                jsr     sh_cable
+                bcs     shm_off
+shm_s1:         std     H_X,x
                 bra     shm_nx
 shm_off:        clr     H_ON,x
 shm_nx:         ldab    #HREC
                 abx
                 cpx     #shots+NPOOL*HREC
                 bne     shm_b1
+                rts
+
+; sh_cable: shot X going to x D (A whole, B fraction): carry set if on
+; its way there it meets a cable (any car's: in its shaft, from the
+; shaft's top down to the car, on its 8th pixel), from either side.  D
+; and X kept
+sh_cable:       std     hc_n
+                stx     hc_s
+                ldx     #cars
+hc_b1:          stx     hc_t            ; (each car)
+                ldaa    10,x            ; (its shaft's top row)
+                ldab    #HB_FLOOR_H
+                mul
+                addd    #HB_TOP
+                std     hc_r
+                ldx     hc_t            ; (the cable: above the car's top)
+                ldd     0,x
+                ldx     hc_s
+                subd    H_ROW,x
+                bls     hc_nx
+                ldd     H_ROW,x         ; (and not above the shaft's top)
+                subd    hc_r
+                bcs     hc_nx
+                ldx     hc_t            ; (its pixel)
+                ldaa    9,x
+                asla
+                asla
+                adda    #7
+                ldx     hc_s
+                tst     H_DIR,x
+                bmi     hc_l
+                suba    #3              ; (right: our right pixel, past it
+                cmpa    H_X,x           ; ... now, not before)
+                bls     hc_nx
+                cmpa    hc_n
+                bhi     hc_nx
+                bra     hc_hit
+hc_l:           cmpa    H_X,x           ; (left: our left pixel, at it or
+                bcc     hc_nx           ; ... past it now, not before)
+                cmpa    hc_n
+                bcs     hc_nx
+hc_hit:         ldx     hc_s
+                ldd     hc_n
+                sec
+                rts
+hc_nx:          ldx     hc_t
+                ldab    #CREC
+                abx
+                cpx     #cars+NCAR*CREC
+                bne     hc_b1
+                ldx     hc_s
+                ldd     hc_n
+                clc
                 rts
 
 ; sp_near: enemy sp_rec: carry clear if its floor's rows are on the view
@@ -2715,6 +2779,12 @@ sg_b1:          pula                    ; (each byte: mask, art)
                 staa    ROW_BYTES+2,x
                 ldab    #2*ROW_BYTES
                 abx
+                sts     sg_sp           ; (a moment for the sound's interrupt
+                lds     cl_s            ; ... each row, on our own stack: a
+                cli                     ; ... figure takes ~1,300 cycles, a
+                nop                     ; ... note's edge mustn't wait that
+                sei                     ; ... long: it's heard as a rasp)
+                lds     sg_sp
                 dec     sp_cnt
                 bne     sg_b1
                 lds     cl_s
@@ -5943,6 +6013,12 @@ cri_b1:         pula
                 std     ROW_BYTES+2,x
                 ldab    #2*ROW_BYTES
                 abx
+                sts     c_src           ; (the sound's interrupt, a moment
+                lds     cl_s            ; ... each row, as sg_draw's)
+                cli
+                nop
+                sei
+                lds     c_src
                 dec     c_l
                 bne     cri_b1
                 sts     c_src
@@ -5960,7 +6036,8 @@ cri_b1:         pula
                 anda    #1
                 staa    c_n
 cri_f2:         tst     c_n             ; (a lone line last)
-                beq     cdf_r
+                bne     cri_one
+                rts
 cri_one:        ldx     c_src           ; (one line of row c_src: then the
                 ldd     0,x             ; ... next row's, if a pair's first)
                 std     c_w0
