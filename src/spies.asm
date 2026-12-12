@@ -611,15 +611,16 @@ set_level:      ldab    lvl
                 bls     sl_f1
                 ldab    #6
 sl_f1:          decb
-                pshb                    ; (enemies' pace: from building 6 on
-                ldaa    #5              ; ... an empty floor's 3 s, a shot
-                sba                     ; ... one's 1-3 s; building 1 5.5 s,
-                psha                    ; ... 2.7-4.8 s: easier to start)
-                ldab    #15
-                mul
-                addb    #EMPTY_T
-                stab    emp_max
-                pula
+                pshb                    ; (enemies' pace: an empty floor's
+                ldaa    #6              ; ... 3 s in building 1, 0.2 s less a
+                mul                     ; ... building, 2 s from building 6;
+                negb                    ; ... a shot one's replacement 2.7-4.8
+                addb    #EMPTY_T        ; ... s in building 1, down to 1-3 s
+                stab    emp_max         ; ... from 6)
+                pulb
+                pshb
+                ldaa    #5
+                sba
                 ldab    #10
                 mul
                 addb    #30
