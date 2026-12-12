@@ -5563,7 +5563,9 @@ cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
                 jsr     p_indoor        ; ... waiting beside it)
                 bcs     cmv_f2
                 bra     cmv_go
-cmv_lv:         jsr     p_level
+cmv_lv:         jsr     p_level         ; (its roof level with us, us
+                bcc     cmv_go          ; ... stepping onto it, in its
+                jsr     p_indoor        ; ... doorway: it waits)
                 bcs     cmv_f2
 cmv_go:         jsr     car_move        ; (else on its way: coming through
                 jsr     p_nudge         ; ... us, we're pushed back off it)
