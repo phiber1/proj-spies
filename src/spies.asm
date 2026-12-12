@@ -253,6 +253,9 @@ rs_fl           rmb     1               ; ... touched: a collapse), where
 rs_x            rmb     1               ; ... we come back: floor, x
 safe_fl         rmb     1               ; the floor we came back on: no
 safe_t          rmb     1               ; ... enemy out there for a while
+emp_t           rmb     1               ; emp_check: updates our floor's had
+emp_max         rmb     1               ; ... no enemy, how many it may (0:
+emp_r           rmb     2               ; ... never: tests), its records
 sp_cool         rmb     1               ; updates till another enemy may come
 us_shots        rmb     1               ; spies_move: any of our shots flying
 d_rcr           rmb     1               ; ... our shot this near: a crouch
@@ -452,6 +455,8 @@ start:          sei
                 staa    hi+2            ; ... the same every time)
                 staa    tick
                 staa    art_gone        ; (the enemies' art: as loaded)
+                ldaa    #EMPTY_T        ; (an empty floor: 3 s, then one)
+                staa    emp_max
                 jsr     new_game0       ; (the score, the lives)
                 ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
                 staa    txt_col         ; ... bar_show's numbers)
@@ -513,6 +518,7 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jmp     lp_end
 lp_go:          jsr     spies_move
                 jsr     doors_tick      ; (doors open: closing in time)
+                jsr     emp_check       ; (our floor empty a while: one out)
                 PROF    $FA
                 jsr     cars_move
                 jsr     p_ride          ; (on a roof: with the car)
@@ -1176,9 +1182,9 @@ dop_f1:         ldaa    ds_f
                 clr     S_DIR,x
                 pulx
                 staa    5,x
-                ldx     #s_creak        ; (its creak)
-                ldaa    #2
-                jsr     snd_play
+                ldaa    ds_f            ; (its creak, its floor on the view)
+                ldx     #s_creak
+                jsr     door_snd
                 ldaa    #3              ; (a third open)
                 staa    ds_w
                 ldaa    #TXT_BLUE
@@ -1206,9 +1212,9 @@ dtk_b1:         tst     2,x
                 beq     dtk_st
                 tsta
                 bne     dtk_nx
-                ldx     #s_shut         ; (shut: a thud)
-                ldaa    #2
-                jsr     snd_play
+                ldaa    0,x             ; (shut: a thud, on the view)
+                ldx     #s_shut
+                jsr     door_snd
                 ldx     dp_l
                 clrb
 dtk_st:         stab    ds_w            ; (that width open)
@@ -1239,6 +1245,79 @@ dtk_op:         pshb                    ; (open: its enemy out)
                 ldx     dp_l
 dtk_o1:         pulb
                 bra     dtk_st
+
+; emp_check: our floor (on it, not falling) with no enemy alive on it for
+; emp_max updates (3 s): one out of a door there (sp_spawn), when another
+; may come out at all.  The top floor at a building's start (its enemy
+; still to come) spared
+EMPTY_T         equ     90
+emp_check:      ldaa    p_mode
+                cmpa    #1
+                bne     ec_z
+                tst     p_fall
+                bne     ec_z
+                ldaa    p_fl
+                bne     ec_f0
+                tst     top_pend
+                bne     ec_z
+ec_f0:          ldab    #2*SREC         ; (its two records)
+                mul
+                addd    #spies
+                std     emp_r
+                ldx     emp_r
+                bsr     ec_live
+                bcs     ec_z
+                ldab    #SREC
+                abx
+                bsr     ec_live
+                bcs     ec_z
+                ldaa    emp_t           ; (empty: a while?)
+                cmpa    emp_max
+                bcc     ec_go
+                inc     emp_t
+                rts
+ec_go:          tst     emp_max         ; (0: never)
+                beq     ec_z
+                tst     sp_cool
+                bne     ec_r
+                tst     safe_t
+                bne     ec_r
+                ldx     emp_r           ; (the other side's record: out of
+                ldaa    plr+S_X         ; ... a door there, not on us; it
+                cmpa    #60             ; ... shoots across.  RIDER_X,
+                bhi     ec_f1           ; ... defined later: checked at the
+                                        ; ... end)
+                ldab    #SREC
+                abx
+ec_f1:          stx     sp_rec
+                ldaa    #1
+                staa    S_DIR,x
+                jsr     sp_spawn
+ec_z:           clr     emp_t
+ec_r:           rts
+; ec_live: carry set if enemy X is alive (there, not gone)
+ec_live:        tst     S_DIR,x
+                beq     ecl_no
+                ldaa    S_POSE,x
+                cmpa    #$FF
+                beq     ecl_no
+                sec
+                rts
+ecl_no:         clc
+                rts
+
+; door_snd: X = a door's sound, A = its floor: played if the floor's on
+; the view (a door off it, unseen, is unheard too)
+door_snd:       ldab    #HB_FLOOR_H
+                mul
+                addd    #HB_TOP+HB_FLOOR_H
+                subd    vt              ; (its bottom below the view's top)
+                bls     dsn_r
+                subd    #VIEW+HB_FLOOR_H    ; (its top above the view's end)
+                bcc     dsn_r
+                ldaa    #2
+                jmp     snd_play
+dsn_r:          rts
 
 ; d_close: door ds_d of floor ds_f shut in steps (a da_tab entry: no
 ; enemy; none free: at once)
@@ -7001,9 +7080,9 @@ snw_f2:         pula
                 ldd     #s_bld2
                 jsr     str_cpy
                 clr     0,x
-                ldx     #TXT_AT(BAR+48,3)   ; (a black box round it all: 8
-                ldd     #26*256+66          ; ... lines, 2 bytes, each side)
-                jsr     box_clr
+                ldx     #TXT_AT(BAR+48,3)   ; (a black box round its two
+                ldd     #26*256+44          ; ... lines: 8 lines, 2 bytes each
+                jsr     box_clr             ; ... side; the bonus's after)
                 ldaa    #TXT_ORANGE     ; (orange: it shows on the building)
                 staa    txt_col
                 ldx     #TXT_AT(BAR+56,7)
@@ -7027,7 +7106,10 @@ snw_b0:         asla
                 asla
                 asla
                 staa    bonus+1
-snw_b9:         ldx     #TXT_AT(BAR+96,10)  ; (BONUS n000 first)
+snw_b9:         ldx     #TXT_AT(BAR+92,3)   ; (the box on down, then BONUS
+                ldd     #26*256+22          ; ... n000)
+                jsr     box_clr
+                ldx     #TXT_AT(BAR+96,10)
                 ldd     #s_bonus
                 jsr     txt_str2
                 tst     bonus
@@ -7161,6 +7243,9 @@ s_over:         fcc     "GAME OVER"
                 endif
                 if      VAN_X0<>SIDE_R_B*4-2-VAN_PX
                 error   "VAN_X0: the van's right end by the right shaft (SIDE_R_B*4-2-VAN_PX)"
+                endif
+                if      SHAFT_PX+4<>60
+                error   "emp_check's side test: RIDER_X"
                 endif
                 if      (NFLOORS<>12)||(NSLOT<>12)
                 error   "g_used, fl_red, hb_slots: sized for 12 floors, a slot each"

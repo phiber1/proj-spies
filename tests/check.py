@@ -166,7 +166,8 @@ def nofoes():
     """keys: no enemies (taken out before anything's drawn), for checks of
     cars and moves (an enemy touching us would kill us)"""
     return ([f'until:{at("player_init")}'] + [f'poke:{SYM["spies"] + i*16 + 3:04X},00' for i in range(24)]
-            + [f'until:{at("lp_end")}', f'poke:{at("top_pend")},00'])   # (and not the top floor's later)
+            + [f'until:{at("lp_end")}', f'poke:{at("top_pend")},00',     # (and not the top floor's later,
+               f'poke:{at("emp_max")},00'])                               # ... nor one on an empty floor)
 def foe1():
     """keys: an enemy on floor 1 (its left stretch), walking right at us (the
     random placement shifts with code timing: not left to it)"""
@@ -441,9 +442,9 @@ def t_cost():
     still = [u[0xFE] for u in ups if (u[0xFD] - u[0xFA]) & 0xFFFF <= 8000]
     scroll = [u[0xFE] for u in ups if (u[0xFD] - u[0xFA]) & 0xFFFF > 8000]
     over = sum(1 for x in still if x > 29868)
-    # (a still view over two frames at most 1% of the time: a speed pass is due; the
-    # numbers are printed whole)
-    check('cost', over * 100 <= len(still), f'view still: avg {sum(still)//len(still)}, max {max(still)} ({over} of {len(still)} over two frames); '
+    # (a still view over two frames at most 2% of the time (more enemies about since
+    # empty floors get one): a speed pass is due; the numbers are printed whole)
+    check('cost', over * 50 <= len(still), f'view still: avg {sum(still)//len(still)}, max {max(still)} ({over} of {len(still)} over two frames); '
           f'scrolling: avg {sum(scroll)//len(scroll)}, max {max(scroll)}, '
           f'{sum(1 for x in scroll if x > 29868)} of {len(scroll)} over')
 
