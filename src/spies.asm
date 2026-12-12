@@ -1323,12 +1323,12 @@ ecl_no:         clc
 
 ; door_snd: X = a door's sound, A = its floor: played if the floor's on
 ; the view (a door off it, unseen, is unheard too)
-door_snd:       ldab    #HB_FLOOR_H
-                mul
-                addd    #HB_TOP+HB_FLOOR_H
-                subd    vt              ; (its bottom below the view's top)
+door_snd:       ldab    #HB_FLOOR_H     ; (its door rows, 8 to 52 down the
+                mul                     ; ... floor: some of them on it)
+                addd    #HB_TOP+8+44
+                subd    vt              ; (their bottom below the view's top)
                 bls     dsn_r
-                subd    #VIEW+HB_FLOOR_H    ; (its top above the view's end)
+                subd    #VIEW+44        ; (their top above the view's end)
                 bcc     dsn_r
                 ldaa    #2
                 jmp     snd_play
