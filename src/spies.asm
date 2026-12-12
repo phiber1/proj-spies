@@ -6686,7 +6686,7 @@ vm_b2:          ldx     sp_s
 ; ov_news: the news up, the score with its bonus; the fanfare (sine
 ; music, the whole CPU: SPIESMUS.BIN over the enemies' art, put back by
 ; new_bld); then a while (or SPACE)
-ov_news:        ldaa    #150
+ov_news:        ldaa    #60             ; (2 s after the fanfare)
                 staa    sc_t
                 jsr     sc_news
                 jsr     bar_show
