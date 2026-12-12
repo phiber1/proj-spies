@@ -359,19 +359,22 @@ def t_getaway():
     the ground floor; on into the garage: out, into the van, away; BUILDING
     1 CLEARED; then building 2, at the top, the garage shut"""
     n, script = 1000, {0: 0x02, 228: 0x00, 232: 0x08, 300: 0x00, 302: 0x02}
-    cmds = ['type:2'] + nofoes() + [f'poke:{at("reds_left")},00', f'until:{at("lp_end")}']
+    art = f'mem:{at("spy_art")},{SYM["hb_rows"] - SYM["spy_art"]}'   # (the fanfare's over it, then it's back)
+    cmds = ['type:2'] + nofoes() + [f'poke:{at("reds_left")},00', f'until:{at("lp_end")}', art]
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("g_open")},1', f'mem:{at("sc_ph")},1',
                                     f'mem:{at("lvl")},1', f'mem:{at("p_mode")},1', f'mem:{at("vt")},2']
-    ms = mems(run(cmds))
+    ms = mems(run(cmds + [art]))
+    art0, art1, ms = ms[0], ms[-1], ms[1:-1]
     t = [ms[5*k:5*k+5] for k in range(n)]
     opened = next((k for k in range(n) if t[k][0][0]), None)
     phases = sorted(set(u[1][0] for u in t))
     nxt = next((k for k in range(n) if t[k][2][0] == 2), None)
     ok = (opened is not None and phases == [0, 1, 2, 3, 4, 5] and nxt is not None and t[nxt][0][0] == 0
           and t[nxt][3][0] == 0 and t[nxt][4][0]*256 + t[nxt][4][1] == const('HB_TOP') - 4)
-    check('getaway', ok, f'the way down open (update {opened}); the getaway\'s phases {phases}; building 2 '
-          f'(update {nxt}): at the top, the garage shut {ok}')
+    check('getaway', ok and art0 == art1, f'the way down open (update {opened}); the getaway\'s phases {phases}; '
+          f'building 2 (update {nxt}): at the top, the garage shut {ok}; the enemies\' art back after the '
+          f'fanfare {art0 == art1}')
 
 def t_score():
     """the score and the lives: a red door 500; the getaway's bonus 1,000

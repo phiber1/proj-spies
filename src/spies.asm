@@ -213,9 +213,7 @@ g_open          rmb     1               ; the way down to the garage open
 sc_ph           rmb     1               ; the getaway: its phase, updates left
 sc_t            rmb     1
 ovl_pb          rmb     PB_SIZE         ; the overlay's load: the BIOS's block
-tn_p            rmb     2               ; the news' tune: its chord, updates
-tn_c            rmb     1               ; ... left of it, which of its notes
-tn_i            rmb     1
+art_gone        rmb     1               ; the enemies' art under the fanfare
 van_x           rmb     1               ; the van: its x (signed), as drawn,
 van_ox          rmb     1               ; ... drawn at all
 van_ok          rmb     1
@@ -439,6 +437,7 @@ start:          sei
                 std     hi              ; ... count from 0: the cars' waits
                 staa    hi+2            ; ... the same every time)
                 staa    tick
+                staa    art_gone        ; (the enemies' art: as loaded)
                 jsr     new_game0       ; (the score, the lives)
                 ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
                 staa    txt_col         ; ... bar_show's numbers)
@@ -4158,14 +4157,18 @@ gov_e:          jsr     new_game0
 ; ovl_ld: the overlay (OVL_FILE, at OVL_BASE: the screen's gutter, free
 ; once the van's gone or the game's over; new_bld makes its contents
 ; anew) loaded from the SD card through the MCX BIOS.  Carry: not there
-ovl_ld:         jsr     snd_stop
+ovl_ld:         ldd     #s_ovl
+; file_ld: D = a file's name (8 letters, a DECB binary): loaded from the
+; SD card to its own addresses.  Carry: not there
+file_ld:        std     sp_s
+                jsr     snd_stop
                 ldx     #ovl_pb         ; (the parameter block: all 0 but
                 ldab    #PB_SIZE        ; ... the name, its length, the
 ol_b1:          clr     0,x             ; ... mode)
                 inx
                 decb
                 bne     ol_b1
-                ldd     #s_ovl
+                ldd     sp_s
                 std     ovl_pb+PB_NAME
                 ldaa    #8
                 staa    ovl_pb+PB_NLEN
@@ -4176,6 +4179,7 @@ ol_b1:          clr     0,x             ; ... mode)
                 ldx     #ovl_pb
                 jmp     MCX_BIOS
 s_ovl:          fcc     "SPIESEND"
+s_art:          fcc     "SPIESART"
 
 s_door:         fcb     4, SND_NOISE
                 fdb     3600, 0
@@ -4232,7 +4236,12 @@ nb_b2:          staa    0,x
                 std     vt_to
                 ldaa    #1
                 staa    first
-                jsr     van_mk          ; (the gutter's made anew: the
+                tst     art_gone        ; (the enemies' art back, if the
+                beq     nb_f9           ; ... fanfare was over it)
+                ldd     #s_art
+                jsr     file_ld
+                clr     art_gone
+nb_f9:          jsr     van_mk          ; (the gutter's made anew: the
                 jmp     us_mirror       ; ... overlay may have been there)
 
 ; van_draw: the van, in the garage, in view (the way down open): drawn
@@ -6660,64 +6669,38 @@ vm_b2:          ldx     sp_s
                 jmp     ov_news
                 jmp     ov_step
                 jmp     ov_over
-; ov_news: the news up, a while; its tune
-ov_news:        ldaa    #240
+; ov_news: the news up, the score with its bonus; the fanfare (sine
+; music, the whole CPU: SPIESMUS.BIN over the enemies' art, put back by
+; new_bld); then a while (or SPACE)
+ov_news:        ldaa    #150
                 staa    sc_t
                 jsr     sc_news
-                ldx     #tune
-                stx     tn_p
-                clr     tn_c
-                clr     tn_i
-                ldx     #s_hold
-                ldaa    #9
-                jmp     snd_play
+                jsr     bar_show
+                ldd     #s_mus
+                jsr     file_ld
+                bcs     on_r            ; (not there: no fanfare)
+                ldaa    #1
+                staa    art_gone
+                ldx     #spy_art        ; (the tune: first in the file)
+                jmp     sdm_play
+on_r:           rts
+s_mus:          fcc     "SPIESMUS"
 ; ov_step: an update of the news (sc_ph 5) or GAME OVER (10): carry
 ; clear, on; set, over (A: 0 the next building, 1 a new game)
 ov_step:        ldaa    sc_ph
                 cmpa    #10             ; (10: the game over)
                 beq     psc_ov
-                jsr     tn_step         ; (5: the news a while, or SPACE)
+                                        ; (5: the news a while, or SPACE)
                 dec     sc_t
                 beq     psc_new
                 tst     pm_fire
                 bne     psc_new
                 clc
                 rts
-psc_new:        jsr     tn_end          ; (the tune cut short; over: the
-                clra                    ; ... next building)
+psc_new:        clra                    ; (over: the next building)
                 sec
                 rts
 
-; tn_step: the tune's next update: its chord's notes in turn, an update
-; each, on the held tone (s_hold: snd_frame keeps the pitch set here)
-tn_step:        ldx     tn_p
-                beq     tn_r
-                tst     tn_c
-                bne     tn_f1
-                ldab    0,x             ; (a chord's length; 0: the end)
-                beq     tn_end
-                stab    tn_c
-tn_f1:          dec     tn_c
-                ldab    tn_i
-                incb
-                cmpb    #3
-                bcs     tn_f2
-                clrb
-tn_f2:          stab    tn_i
-                aslb
-                abx
-                ldd     1,x
-                std     snd_half
-                tst     tn_c
-                bne     tn_r
-                ldx     tn_p            ; (the next chord)
-                ldab    #7
-                abx
-                stx     tn_p
-tn_r:           rts
-tn_end:         clr     tn_p
-                clr     tn_p+1
-                jmp     snd_stop
 psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
                 beq     psc_ng          ; ... a new game)
                 tst     pm_fire
@@ -6876,22 +6859,7 @@ s_10k:          fcc     "10000"
 s_over:         fcc     "GAME OVER"
                 fcb     0
 ; the getaway's sounds: the van's door, its engine pulling away, the news
-; the news' tune: chords (length, three notes' half-periods), their notes
-; in turn on a held tone
-s_hold:         fcb     250, SND_TONE
-                fdb     855, 0
-                fcb     0
-tune:           fcb     6               ; (G: G4 B4 D5)
-                fdb     1141, 906, 762
-                fcb     12              ; (C: C5 E5 G5)
-                fdb     855, 679, 571
-                fcb     9               ; (F: C5 F5 A5)
-                fdb     855, 641, 508
-                fcb     9               ; (G: B4 D5 G5)
-                fdb     906, 762, 571
-                fcb     36              ; (C: E5 G5 C6)
-                fdb     679, 571, 428
-                fcb     0
+#include "sdmusic.asm"
                 if      *>OVL_END+1
                 error   "the overlay's past OVL_END"
                 endif

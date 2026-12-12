@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """split.py: one ASL object file (.p) -> DECB binaries by address range.
 
-    split.py IN.p OUT.bin EXEC LO-HI [LO-HI ...] [-- OUT2.bin EXEC2 LO-HI ...]
+    split.py [--partial] IN.p OUT.bin EXEC LO-HI [LO-HI ...] [-- OUT2.bin EXEC2 LO-HI ...]
 
 Each output gets the bytes that fall in its ranges, a segment per
 contiguous block (as the engine's p2decb writes them); every byte of the
-object must land in some output's ranges, else the build fails.  HI-RISE
+object must land in some output's ranges, else the build fails (unless
+--partial: a file of just some of it, as SPIESART.BIN, the art again).  HI-RISE
 SPIES assembles its overlay (at OVL_BASE) with the game, so it shares
 the game's symbols; this splits the two apart.
 """
@@ -38,6 +39,9 @@ def read_p(path):
 
 def main():
     args = sys.argv[1:]
+    partial = args[0] == '--partial'    # (only some of it: no check)
+    if partial:
+        args.pop(0)
     mem = read_p(args.pop(0))
     outs = []
     while args:
@@ -47,7 +51,7 @@ def main():
         ranges = [tuple(int(x, 16) for x in r.split("-")) for r in part[2:]]
         outs.append((name, exe, ranges))
     stray = [a for a in mem if not any(lo <= a <= hi for _, _, rs in outs for lo, hi in rs)]
-    if stray:
+    if stray and not partial:
         sys.exit(f"bytes outside every range, first at ${min(stray):04X}")
     for name, exe, ranges in outs:
         addrs = sorted(a for a in mem if any(lo <= a <= hi for lo, hi in ranges))

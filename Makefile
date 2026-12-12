@@ -3,8 +3,10 @@
 # engine/ git submodule: `git submodule update --init` after cloning).
 #
 #   make                 build/spies.bin (LOADM"SPIES", EXEC on the
-#                        MCX32-SD) and build/spiesend.bin, the overlay
-#                        the game loads itself (SPIESEND.BIN on the card)
+#                        MCX32-SD) and the files the game loads itself
+#                        from the card: SPIESEND.BIN (the overlay),
+#                        SPIESMUS.BIN (the fanfare), SPIESART.BIN (the
+#                        enemies' art, back after the fanfare)
 #   make run             run it in the emulator (an SD folder: build/sd)
 #   make check           headless checks (needs the VMC10 for Linux emulator)
 #   make DEBUG=0         release build: no debug-port writes, no test keys
@@ -25,7 +27,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-all: build/spies.bin build/spiesend.bin
+all: build/spies.bin build/spiesend.bin build/spiesmus.bin build/spiesart.bin
 
 build:
 	mkdir -p build
@@ -53,16 +55,39 @@ build/spies.p: build/spies.s
 build/spies.bin build/spiesend.bin &: build/spies.p tools/split.py
 	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL)
 
-# Run in the emulator: the SD folder holds SPIES.BIN and SPIESEND.BIN
-run: build/spies.bin build/spiesend.bin
+# the fanfare: sine music (the engine's sdmusic.asm and tools), its data
+# assembled over the enemies' art (spy_art to hb_rows, read from the
+# listing by tools/syms.py); the art itself again, for after it
+build/sdopt: $(ENGINE)/tools/sdopt.c | build
+	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lm
+build/fanfare_tun.inc: tunes/fanfare.tun $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
+	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_fanfare > $@
+build/mus_syms.inc: build/spies.p tools/syms.py
+	python3 tools/syms.py build/spies.lst inc > $@
+build/spiesmus.s: src/music.asm build/fanfare_tun.inc build/mus_syms.inc
+	$(CC) $(CPPFLAGS) $< -o $@
+build/spiesmus.p: build/spiesmus.s
+	cd build && asl -q -L -U spiesmus.s
+build/spiesmus.bin: build/spiesmus.p build/mus_syms.inc tools/split.py
+	python3 tools/split.py $< $@ 0 `python3 tools/syms.py build/spies.lst range`
+build/spiesart.bin: build/spies.p build/mus_syms.inc tools/split.py
+	python3 tools/split.py --partial $< $@ 0 `python3 tools/syms.py build/spies.lst range`
+
+# Run in the emulator: the SD folder holds the game and its files
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesmus.bin build/spiesart.bin
+run: $(GAMEFILES)
 	mkdir -p $(SD)
 	cp build/spies.bin $(SD)/SPIES.BIN
 	cp build/spiesend.bin $(SD)/SPIESEND.BIN
+	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
+	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
 
-check: build/spies.bin build/spiesend.bin
+check: $(GAMEFILES)
 	mkdir -p $(SD)
 	cp build/spiesend.bin $(SD)/SPIESEND.BIN
+	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
+	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	nice -n 19 python3 tests/check.py
 
 clean:

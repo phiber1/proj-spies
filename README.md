@@ -10,9 +10,10 @@ interface, on an NTSC TV (artifact colors). You can also use the
 [VMC10 for Linux](https://github.com/phiber1/vmc10-linux) emulator with
 `--mcx32sd --8k`.
 
-Put `SPIES.BIN` and `SPIESEND.BIN` on the SD card, then `LOADM"SPIES"`
-and `EXEC`. The game loads `SPIESEND.BIN` itself (the end of a building
-and the game over).
+Put `SPIES.BIN`, `SPIESEND.BIN`, `SPIESMUS.BIN` and `SPIESART.BIN` on the
+SD card, then `LOADM"SPIES"` and `EXEC`. The game loads the others
+itself: the end of a building and the game over, the fanfare (two-voice
+sine music), and the enemies' art again after it.
 
 ## So far
 
@@ -76,7 +77,7 @@ Needs `asl` (the Macroassembler AS), `make`, `cpp` and Python 3.
 ```
 git clone --recurse-submodules https://github.com/phiber1/proj-spies.git
 cd proj-spies
-make            # build/spies.bin and build/spiesend.bin
+make            # build/spies.bin and the files it loads (build/spies*.bin)
 make run        # run it in VMC10 (an SD folder in build/sd)
 make check      # headless checks (needs VMC10's tests/headless)
 ```
