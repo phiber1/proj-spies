@@ -961,6 +961,7 @@ si_b1:          clr     H_ON,x
                 cpx     #shots+NPOOL*HREC
                 bne     si_b1
                 jsr     mix_seed
+si_seeded:                              ; (tests may set the seed here)
                 ldaa    #2              ; (two records a floor: left, right)
                 staa    spf
                 clr     sp_l            ; each view's three floors (0-2,
@@ -2049,14 +2050,14 @@ sht_b2:         stx     sp_rec
                 ldx     #s_hit          ; (its sound; an extra life's over it)
                 ldaa    #5
                 jsr     snd_play
-                ldx     #p100           ; (hit: 100; it drops dying (a crouch
-                jsr     add_pts         ; ... a moment), then it's gone; the
-                ldx     sp_rec          ; ... shot too)
-                ldaa    #2
-                tst     S_DIR,x
-                bpl     sht_d1
-                ldaa    #9
-sht_d1:         staa    S_POSE,x
+                ldx     #p100           ; (hit: 100; it falls on its back
+                jsr     add_pts         ; ... a moment (pose 10: edie_art),
+                ldx     sp_rec          ; ... then it's gone; the shot too)
+                ldaa    #10
+                staa    S_POSE,x
+                ldaa    S_X,x           ; (falling, a pixel or three left: its
+                anda    #$FC            ; ... art at shift 0 only)
+                staa    S_X,x
                 ldaa    #$80+ENEMY_DIE
                 staa    S_DT,x
                 clr     S_JT,x
@@ -2447,6 +2448,12 @@ sd_b1:          stx     sp_rec
                 jsr     sp_near
                 bcs     sd_nx
 sd_go:          clr     sp_drew
+                ldx     sp_rec          ; (dying: flat on its back, pose 10
+                ldd     #spy_art        ; ... of art that's edie_art)
+                tst     S_DT,x
+                bpl     sd_f1
+                ldd     #edie_art-10*384
+sd_f1:          std     sp_artb
                 jsr     spy_draw
                 tst     sp_drew         ; (drawn next to us: us again)
                 beq     sd_nx

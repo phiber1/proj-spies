@@ -261,6 +261,11 @@ DIE = {                 # our death: doubled over (head bowed, arms in at
         ".BB..BB.", "BB....BB", "B......B"],
 }
 DIE_POSES = ("buckle", "slump")
+EDIE = {                # an enemy shot: flat on his back, legs up, his hat
+    "flat": ["........"] * 10 + [   # ... by his head (nothing like a crouch)
+        "......WW", ".....WW.", ".OO.WW..", "WOOWWW..", "WWWWWWW.",
+        ".WWWWWW."],
+}
 VAN = [                 # the getaway van, facing left (it drives off that
     "........WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..",   # ... way): 40 pixels, rows
     "......WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.",   # ... doubled (36 lines:
@@ -297,7 +302,7 @@ def van_art():
             out.append(bytes(int("".join(f"{c:02b}" for c in px[b * 4:b * 4 + 4]), 2) for b in range(11)))
     return out
 assert all(len(r) == 16 and all(len(x) == 8 for x in r)       # (16 rows of 8 pixels each)
-           for a in (ENEMY, DIE) for r in a.values())
+           for a in (ENEMY, DIE, EDIE) for r in a.values())
 
 
 def art():
@@ -416,6 +421,9 @@ def main():
         print(f"                fcb     {m + 1}, {128 - m - 5}")
     print("us_art:                          ; ours: poses 0-6 (7-9: 0-2 mirrored, at the start)")
     for r in spy_art(US, POSES[:7]):    # (7-9, facing left: the game mirrors 0-2)
+        print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("edie_art:                        ; an enemy shot, dying (as spy_art, pose 10, shift 0")
+    for r in spy_art(EDIE, ("flat",))[:16]:     # ... only: its x made a multiple of 4)
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print(f"CAR_H           equ     {CAR_H}")
     print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte,")
