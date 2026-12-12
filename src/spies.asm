@@ -1281,7 +1281,7 @@ ts_r:           rts
 ; sp_spawn: enemy sp_rec (its floor, its side) anew, out of a blue door
 ; of its side's group (one at random, not red): the door opens, it
 ; stands in it, walking off a way at random; the door closes after
-DOOR_T          equ     30              ; (updates a door moves and stays
+DOOR_T          equ     40              ; (updates a door moves and stays
                                         ; ... open: opening, then shutting)
 ENEMY_DIE       equ     15              ; (updates a shot enemy's crouched,
                                         ; ... dying)
@@ -1422,13 +1422,13 @@ dtk_b1:         tst     2,x
                 dec     2,x
                 stx     dp_l
                 ldaa    2,x             ; (its step: by the time left)
-                ldab    #6
-                cmpa    #DOOR_T-2
-                beq     dtk_st
+                ldab    #6              ; (a third, a half at 8, all at 16:
+                cmpa    #DOOR_T-8       ; ... the enemy out then, half a
+                beq     dtk_st          ; ... second's warning)
                 cmpa    #6
                 beq     dtk_st
                 ldab    #8
-                cmpa    #DOOR_T-4
+                cmpa    #DOOR_T-16
                 beq     dtk_op
                 ldab    #3
                 cmpa    #4
@@ -3137,11 +3137,11 @@ player_init:    clr     p_mode          ; (in the elevator, at the top)
                 staa    S_X,x
                 ldd     #HB_TOP+SPY_ROW
                 std     S_ROW,x
-                ldx     #cars           ; (the center car: us in it, waiting
-                jsr     p_set           ; ... for our first W or Z)
-                ldaa    #1
+                ldx     #cars           ; (the center car: us in it; it goes
+                jsr     p_set           ; ... down after its pause, steered or
+                ldaa    #1              ; ... not: no waiting at the top)
                 staa    cars+13
-                staa    c0_wait
+                clr     c0_wait
                 rts
 
 ; p_set: X = our car's record: p_car, its shaft's byte, pixel, our x in it
@@ -6631,8 +6631,8 @@ s_hit:          fcb     3, SND_NOISE
 s_jump:         fcb     6, SND_TONE
                 fdb     1100, -90
                 fcb     0
-s_creak:        fcb     8, SND_TONE
-                fdb     3000, -150
+s_creak:        fcb     16, SND_TONE    ; (as long as the door's opening)
+                fdb     3000, -75
                 fcb     0
 s_shut:         fcb     2, SND_NOISE
                 fdb     2600, 0
@@ -6683,21 +6683,23 @@ vm_b2:          ldx     sp_s
                 jmp     ov_news
                 jmp     ov_step
                 jmp     ov_over
-; ov_news: the news up, the score with its bonus; the fanfare (sine
-; music, the whole CPU: SPIESMUS.BIN over the enemies' art, put back by
-; new_bld); then a while (or SPACE)
-ov_news:        ldaa    #60             ; (2 s after the fanfare)
+; ov_news: the news up; the fanfare (sine music, the whole CPU:
+; SPIESMUS.BIN over the enemies' art, put back by new_bld); then the bonus
+; on the score, a ding; then a while (or SPACE)
+ov_news:        ldaa    #60             ; (2 s after the bonus)
                 staa    sc_t
                 jsr     sc_news
-                jsr     bar_show
                 ldd     #s_mus
                 jsr     file_ld
-                bcs     on_r            ; (not there: no fanfare)
+                bcs     on_b            ; (not there: no fanfare)
                 ldaa    #1
                 staa    art_gone
                 ldx     #spy_art        ; (the tune: first in the file)
-                jmp     sdm_play
-on_r:           rts
+                jsr     sdm_play
+on_b:           jmp     sc_bonus
+s_ding:         fcb     12, SND_TONE    ; (a ding: G6)
+                fdb     285, 0
+                fcb     0
 s_mus:          fcc     "SPIESMUS"
 ; ov_step: an update of the news (sc_ph 5) or GAME OVER (10): carry
 ; clear, on; set, over (A: 0 the next building, 1 a new game)
@@ -6789,8 +6791,9 @@ snw_f2:         pula
                 jsr     txt_str2
                 ldx     #TXT_AT(BAR+76,5)
                 ldd     #s_done
-                jsr     txt_str2
-                clr     bonus           ; (the bonus: 1,000 a building, the
+                jmp     txt_str2
+; sc_bonus: after the fanfare, the bonus: its line, on the score, a ding
+sc_bonus:       clr     bonus           ; (the bonus: 1,000 a building, the
                 clr     bonus+2         ; ... tenth on 10,000)
                 ldaa    lvl
                 cmpa    #10
@@ -6806,6 +6809,10 @@ snw_b0:         asla
                 staa    bonus+1
 snw_b9:         ldx     #bonus
                 jsr     add_pts
+                jsr     bar_show
+                ldx     #s_ding         ; (an extra life's jingle over it)
+                ldaa    #5
+                jsr     snd_play
                 ldx     #TXT_AT(BAR+96,10)
                 ldd     #s_bonus
                 jsr     txt_str2
