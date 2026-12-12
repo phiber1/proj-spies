@@ -144,9 +144,9 @@ SIDE = {0: 0x02, 224: 0x00, 235: 0x04, 267: 0x00, 530: 0x04, 560: 0x00, 570: 0x0
         650: 0x04, 660: 0x00, 670: 0x08, 710: 0x00}
 # (down to floor 8, out left, to the left shaft's edge (its car away: not over it); in when
 # its car's come; down in it, A (the wall: stays), out right)
-JUMPS = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08,
-         268: 0x00, 270: 0x05, 272: 0x00, 360: 0x04, 380: 0x00, 480: 0x08, 484: 0x00, 490: 0x09,
-         492: 0x00, 620: 0x02, 700: 0x00}
+JUMPS = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 252: 0x09, 254: 0x00, 280: 0x08,
+        288: 0x00, 290: 0x05, 292: 0x00, 380: 0x04, 400: 0x00, 500: 0x08, 504: 0x00, 510: 0x09,
+        512: 0x00, 640: 0x02, 720: 0x00}
 # (out on floor 2, the car gone up: across the empty shaft; back, short: a fall past the
 # view; the next of us out at the top, the car gone below: its cable touched, a fall to its
 # roof; the next, riding down)
@@ -331,7 +331,7 @@ def t_death():
             cmds += stick(script, k) + [f'until:{at("lp_end")},1'] + [f'mem:{at(a)},{m}' for a, m in names]
         ms = mems(run(cmds))
         return [ms[len(names)*k:len(names)*k+len(names)] for k in range(n)]
-    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
+    fall = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
             345: 0x05, 347: 0x00}
     t = trace(['type:2'] + nofoes(), fall, 500, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
     died = next((k for k in range(500) if t[k][0][0] == 2), None)
@@ -381,7 +381,7 @@ def t_score():
     bonus = trace(['type:2'] + nofoes() + [f'poke:{at("reds_left")},00'],
                   {0: 0x02, 308: 0x00, 312: 0x08, 346: 0x00, 560: 0x08, 576: 0x00, 580: 0x02, 610: 0x00}, 760)[-1][0].hex()
     life = trace(seed + [f'poke:{at("score")},009900'], RED, 240)[-1][1][0]
-    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
+    fall = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
             345: 0x05, 347: 0x00}
     t = trace(['type:2'] + nofoes() + [f'poke:{at("lives")},00'], fall, 800)
     ov = next((k for k in range(800) if t[k][4][0] == 10), None)

@@ -277,7 +277,9 @@ h_rec           rmb     2               ; shots_hit: the shot
 fb_x            rmb     1               ; a figure's box: its x, its rows
 fb_top          rmb     2
 fb_bot          rmb     2
-score           rmb     3               ; the score (BCD, 6 digits), the next
+score           rmb     3               ; the score (BCD, 6 digits), the best
+hi              rmb     3               ; ... yet (since the program began),
+                                        ; ... the next
 next_l          rmb     3               ; ... extra life's, lives in reserve,
 lives           rmb     1               ; ... the bar to show them anew,
 st_d            rmb     1               ; ... the building's bonus (BCD)
@@ -426,11 +428,15 @@ start:          sei
                 jsr     us_mirror       ; (our poses facing left: made, after
                                         ; ... the random placings: their
                                         ; ... times as before)
+                ldd     #0              ; (the best: none yet; the updates'
+                std     hi              ; ... count from 0: the cars' waits
+                staa    hi+2            ; ... the same every time)
+                staa    tick
                 jsr     new_game0       ; (the score, the lives)
-                ldaa    #TXT_WHITE
-                staa    txt_col
-                ldx     #TXT_AT(5,0)
-                ldd     #s_title
+                ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
+                staa    txt_col         ; ... bar_show's numbers)
+                ldx     #TXT_AT(2,1)
+                ldd     #s_labels
                 jsr     txt_str
                 ldd     #VT0
                 std     vt
@@ -1336,7 +1342,18 @@ spn_f3:         staa    S_X,x
                 ldaa    #$FF
 spn_f4:         ldx     sp_rec
                 staa    S_DIR,x
-                jsr     sib_fix
+                ldab    ds_f            ; (the red door we came out of: not
+                cmpb    p_dfl           ; ... it, gone again, a second on)
+                bne     spn_f5
+                ldab    ds_d
+                cmpb    p_door
+                bne     spn_f5
+                ldaa    #$FF
+                staa    S_POSE,x
+                ldaa    #30
+                staa    S_WT,x
+                rts
+spn_f5:         jsr     sib_fix
                 ldaa    #SPAWN_GAP      ; (none other out for a while)
                 staa    sp_cool
                 jmp     door_open
@@ -2230,16 +2247,30 @@ bh_no:          clc
 bar_show:       tst     st_d
                 beq     bs_r
                 clr     st_d
-                ldaa    #TXT_WHITE
+                ldd     score           ; (past the best: the best now)
+                subd    hi
+                bcs     bs_f0
+                bne     bs_hi
+                ldaa    score+2
+                cmpa    hi+2
+                bls     bs_f0
+bs_hi:          ldd     score
+                std     hi
+                ldaa    score+2
+                staa    hi+2
+bs_f0:          ldaa    #TXT_WHITE
                 staa    txt_col
-                ldx     #TXT_AT(5,15)
+                ldx     #TXT_AT(9,1)
                 ldaa    #3
                 staa    tx_n
                 ldd     #score
                 jsr     txt_bcd
-                ldx     #TXT_AT(5,24)
-                ldd     #s_lives
-                jsr     txt_str
+                ldx     #TXT_AT(9,13)
+                ldaa    #3
+                staa    tx_n
+                ldd     #hi
+                jsr     txt_bcd
+                ldx     #TXT_AT(9,28)
                 ldaa    lives
                 cmpa    #9
                 bls     bs_f1
@@ -2247,8 +2278,6 @@ bar_show:       tst     st_d
 bs_f1:          adda    #'0'
                 jmp     txt_char
 bs_r:           rts
-s_lives:        fcc     "LIVES "
-                fcb     0
 
 ; add_pts: X = points (3 BCD bytes): on the score; past the next extra
 ; life's (10,000, then every 5,000): a life more, with a chime
@@ -4142,7 +4171,20 @@ g_over:         ldaa    #4
                 staa    sc_ph
                 ldaa    #150
                 staa    sc_t
-                ldaa    #TXT_WHITE
+                ldx     #TXT_AT(BAR+63,10)  ; (a black box round it: 3 lines,
+                ldab    #16                 ; ... a byte, each side)
+bxc_b1:         ldaa    #11
+bxc_b2:         clr     0,x
+                inx
+                deca
+                bne     bxc_b2
+                pshb
+                ldab    #ROW_BYTES-11
+                abx
+                pulb
+                decb
+                bne     bxc_b1
+                ldaa    #TXT_ORANGE
                 staa    txt_col
                 ldx     #TXT_AT(BAR+66,11)
                 ldd     #s_over
@@ -4741,7 +4783,7 @@ pfl_dead:       jsr     p_dying
 ; and a blink, or a fall's end and a blink), the car we're in or on
 ; staying
 DIE_T           equ     75              ; (updates dead (2.5 s), then back)
-DIE_F1          equ     DIE_T-10        ; (flung till then, then slumped)
+DIE_F1          equ     DIE_T-10        ; (doubled over till then, then slumped)
 SAFE_T          equ     90              ; (updates our floor's free of enemies)
 p_die:          ldaa    p_fall
                 cmpa    #2
@@ -4794,7 +4836,7 @@ s_die:          fcb     4, SND_TONE
                 fdb     2600, 70        ; (and on down)
                 fcb     0
 
-; p_dying: dead, the wait: flung, then slumped (die_art; player_draw
+; p_dying: dead, the wait: doubled over, then slumped (die_art; player_draw
 ; draws it), lying there (in a car too); then back
 p_dying:        dec     p_dtime
                 bne     pdy_r
@@ -5130,7 +5172,7 @@ pf_no:          clc
 ; player_draw: us on a floor (spy_draw with our art); in the car, the
 ; car's art has us (our figure taken off if it was drawn)
 player_draw:    ldd     #us_art         ; (dead on a floor or a roof: our
-                ldab    plr+S_POSE      ; ... death's art, flung then slumped;
+                ldab    plr+S_POSE      ; ... death's art, doubled over then slumped;
                 cmpb    #7              ; ... poses 7-9: made at the start,
                 bcs     pdw_a0          ; ... in their own places)
                 subb    #7
@@ -5420,13 +5462,13 @@ car_move:       jsr     cm_hurry        ; (the center car out of view: its
                 beq     cm_go           ; ... back to us in half the time)
                 ldaa    p_mode          ; (at our floor, us on it or in a
                 lsra                    ; ... door there, modes 1 and 3: its
-                bcc     cm_p0           ; ... pause twice as long)
+                bcc     cm_p0           ; ... pause a third longer)
                 ldaa    p_fl
                 cmpa    cfl
                 bne     cm_p0
                 ldaa    tick
-                lsra
-                bcs     cm_r0
+                anda    #3
+                beq     cm_r0
 cm_p0:          dec     cpause
                 beq     cm_r0
                 tst     cm_h
@@ -6631,7 +6673,7 @@ i               set     i-2
                 cli
                 rts
 
-s_title:        fcc     "HI-RISE SPIES"
+s_labels:       fcc     "SCORE      HI-SCORE     LIVES"
                 fcb     0
 
 #include "gfx.asm"

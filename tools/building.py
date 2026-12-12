@@ -242,17 +242,17 @@ def pack(px):
     return bytes(out)
 
 
-DIE = {                 # our death: flung (arms up, head back), then slumped
-    "flung": [          # ... (knees gone, head down): symmetric, either way
-        "O......O", ".B.WW.B.", ".BWWWWB.", "..WWWW..", "...WW...",
-        "..BBBB..", "..BBBB..", "..BBBB..", "..BBBB..", "..BBBB..",
-        "..BB.B..", ".BB..BB.", ".B....B.", "BB....BB", "B......B",
-        "OO....OO"],
+DIE = {                 # our death: doubled over (head bowed, arms in at
+    "buckle": [         # ... the middle, knees going), then slumped (knees
+        "........", "........", "...WW...", "..WWWW..", "...WW...",   # ... gone,
+        "..BBBB..", ".BBBBBB.", ".BBBBBB.", "..BBBB..", "..BBBB..",   # ... head
+        "..BBBB..", "..B..B..", ".B....B.", "..B..B..", "..B..B..",   # ... down):
+        ".OO..OO."],    # ... symmetric, either way
     "slump": ["........"] * 8 + [
         "...WW...", "..WWWW..", ".BBWWBB.", "BBBBBBBB", "OBBBBBBO",
         ".BB..BB.", "BB....BB", "B......B"],
 }
-DIE_POSES = ("flung", "slump")
+DIE_POSES = ("buckle", "slump")
 VAN = [                 # the getaway van, facing left (it drives off that
     "........WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..",   # ... way): 40 pixels, rows
     "......WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.",   # ... doubled (36 lines:
@@ -300,7 +300,7 @@ def art():
     print("spy_art:                         ; pose, shift, row: mask, art x 3")
     for r in spy_art():
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
-    print("die_art:                         ; our death: flung, slumped (as spy_art)")
+    print("die_art:                         ; our death: doubled over, slumped (as spy_art)")
     for r in spy_art(DIE, DIE_POSES):
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     rows = building()[2]

@@ -57,7 +57,8 @@ reserve; with none left, the game's over.
 
 **Score:** 100 an enemy, 500 a red door, and a bonus for each building
 cleared (1,000 times its number, 10,000 at most). A life more at 10,000
-points, then every 5,000. The top floor, where you begin, has
+points, then every 5,000. The bar at the top shows the score, the
+high score (since the program was loaded) and the lives. The top floor, where you begin, has
 no enemies at first. Enemies fire bursts of one to three shots (three in
 flight at most, as yours).
 Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the
