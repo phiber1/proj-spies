@@ -1363,6 +1363,9 @@ dop_f1:         ldaa    ds_f
                 clr     S_DIR,x
                 pulx
                 staa    5,x
+                ldx     #s_creak        ; (its creak)
+                ldaa    #2
+                jsr     snd_play
                 ldaa    #3              ; (a third open)
                 staa    ds_w
                 ldaa    #TXT_BLUE
@@ -1388,9 +1391,13 @@ dtk_b1:         tst     2,x
                 ldab    #3
                 cmpa    #4
                 beq     dtk_st
-                clrb
                 tsta
                 bne     dtk_nx
+                ldx     #s_shut         ; (shut: a thud)
+                ldaa    #2
+                jsr     snd_play
+                ldx     dp_l
+                clrb
 dtk_st:         stab    ds_w            ; (that width open)
                 ldaa    0,x
                 staa    ds_f
@@ -1994,6 +2001,7 @@ fr_b1:          tst     H_ON,x
                 bne     fr_nx
                 stx     sp_s
                 bra     fr_nx
+fr_x:           rts                     ; (no shot)
 fr_f0:          ldab    H_OWN,x
                 cmpb    sp_own
                 bne     fr_nx
@@ -2004,9 +2012,9 @@ fr_nx:          ldab    #HREC
                 bne     fr_b1
                 ldaa    sp_cnt          ; (three flying: no more)
                 cmpa    #NSHOT
-                bcc     fr_no
+                bcc     fr_x
                 ldx     sp_s            ; (none free)
-                beq     fr_no
+                beq     fr_x
 fr_go:
                 ldx     sp_rec          ; (its floor: the shot's range, the
                 ldd     S_ROW,x         ; ... building's sides: across the
@@ -2060,6 +2068,9 @@ fr_f3:
                 staa    H_ON,x
                 ldaa    sp_own
                 staa    H_OWN,x
+                ldx     #s_esht         ; (its sound)
+                ldaa    #2
+                jmp     snd_play
 fr_no:          rts
 
 ; shots_hit: each shot against what it can hit: ours (H_OWN $FF) an
@@ -2102,6 +2113,9 @@ sht_b2:         stx     sp_rec
                 jsr     fig_box
                 jsr     box_hit
                 bcc     sht_n2
+                ldx     #s_hit          ; (its sound; an extra life's over it)
+                ldaa    #5
+                jsr     snd_play
                 ldx     #p100           ; (hit: 100; it drops dying (a crouch
                 jsr     add_pts         ; ... a moment), then it's gone; the
                 ldx     sp_rec          ; ... shot too)
@@ -2125,8 +2139,9 @@ sht_nx:         ldx     h_rec
                 ldab    #HREC
                 abx
                 cpx     #shots+NPOOL*HREC
-                bne     sht_b1
-                rts
+                beq     sht_r
+                jmp     sht_b1
+sht_r:          rts
 ; us_box: our figure's box (fb_x, fb_top, fb_bot): in the car, its
 ; rider's (carry set if we're not there: never so); on a floor, ours
 us_box:         ldaa    p_mode          ; (inside a door, or getting away:
@@ -3384,7 +3399,13 @@ po_fl:          tst     S_DIR,x
                 bpl     po_f3
                 adda    #7
 po_f3:          staa    S_POSE,x
-pm_end:         tst     p_cd            ; (the car's art changed: drawn anew)
+pm_end:         ldaa    plr+S_JT        ; (a jump begun: its sound)
+                cmpa    #JUMP_T
+                bne     pme_f0
+                ldx     #s_jump
+                ldaa    #1
+                jsr     snd_play
+pme_f0:         tst     p_cd            ; (the car's art changed: drawn anew)
                 beq     pme_r
                 clr     p_cd
                 inc     c0_force        ; (not forgetting where it was:
@@ -3575,8 +3596,12 @@ pin_w:          stab    ds_w
                 staa    ds_c
                 jsr     door_set
 pin_r:          jmp     pm_end
-pin_w3:         ldab    #3              ; (a third open)
+pin_w3:         bsr     snd_dr          ; (a third open: its creak)
+                ldab    #3
                 bra     pin_w
+snd_dr:         ldx     #s_creak
+                ldaa    #2
+                jmp     snd_play
 pin_go:         ldaa    p_dfl
                 staa    ds_f
                 ldaa    p_door
@@ -3612,7 +3637,10 @@ pin_out:        clr     p_hid           ; (out: the door open, us in front)
                 staa    p_ph
                 jsr     p_stand
                 jmp     pm_end
-pin_done:       ldx     #p500           ; (done: 500)
+pin_done:       ldx     #s_got          ; (done: a chime, 500)
+                ldaa    #6
+                jsr     snd_play
+                ldx     #p500
                 jsr     add_pts
                 ldaa    p_dfl
                 staa    ds_f
@@ -5064,6 +5092,9 @@ pf_f5:          aslb
                 staa    H_OWN,x
                 ldaa    #1
                 staa    H_ON,x
+                ldx     #s_shot         ; (its sound)
+                ldaa    #3
+                jsr     snd_play
                 sec
                 rts
 pf_no:          clc
@@ -6576,6 +6607,33 @@ s_title:        fcc     "HI-RISE SPIES"
                 CODE_CHECK
                 org     LOW_USED        ; the enemies' art: in the low segment
 #include "spies_art.inc"
+; the play's sounds: shots (ours, theirs), an enemy hit, a jump, a door's
+; creak and thud, a red door done
+s_shot:         fcb     3, SND_TONE
+                fdb     260, 40
+                fcb     0
+s_esht:         fcb     4, SND_TONE
+                fdb     420, 60
+                fcb     0
+s_hit:          fcb     3, SND_NOISE
+                fdb     500, 0
+                fcb     7, SND_TONE
+                fdb     700, 90
+                fcb     0
+s_jump:         fcb     6, SND_TONE
+                fdb     1100, -90
+                fcb     0
+s_creak:        fcb     8, SND_TONE
+                fdb     3000, -150
+                fcb     0
+s_shut:         fcb     2, SND_NOISE
+                fdb     2600, 0
+                fcb     0
+s_got:          fcb     4, SND_TONE
+                fdb     339, 0          ; (E6)
+                fcb     10, SND_TONE
+                fdb     254, 0          ; (A6)
+                fcb     0
                 LOW_CHECK
                 if      (CPV_L<>SIDE_L_B)||(CPV_C<>SHAFT_B)||(CPV_R<>SIDE_R_B)
                 error   "CPV_L, CPV_C, CPV_R: not the building's shafts"
