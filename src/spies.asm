@@ -215,6 +215,13 @@ sc_t            rmb     1
 ovl_pb          rmb     PB_SIZE         ; the overlay's load: the BIOS's block
 art_gone        rmb     1               ; the enemies' art under the fanfare
 sg_sp           rmb     2               ; sg_draw: the art's place, a moment
+ca_oy           rmb     2*NCAR          ; car_absorb: each car's top before,
+ca_lo           rmb     2*NCAR          ; ... the rows its edge swept (lo,
+ca_hi           rmb     2*NCAR          ; ... past hi: 0 none), the car, its
+ca_c            rmb     2               ; ... ca_oy, an index, any moved
+ca_p            rmb     2
+ca_i            rmb     1
+ca_m            rmb     1
 van_x           rmb     1               ; the van: its x (signed), as drawn,
 van_ox          rmb     1               ; ... drawn at all
 van_ok          rmb     1
@@ -503,6 +510,7 @@ lp_go:          jsr     spies_move
                 PROF    $FA
                 jsr     cars_move
                 jsr     p_ride          ; (on a roof: with the car)
+                jsr     car_absorb      ; (a car moving onto a shot: gone)
                 jsr     shots_hit
                 jsr     touch           ; (an enemy touching us: dead)
                 jsr     g_check         ; (all the red doors, the ground
@@ -2391,6 +2399,122 @@ shm_nx:         ldab    #HREC
                 cpx     #shots+NPOOL*HREC
                 bne     shm_b1
                 rts
+
+; car_absorb: each car that moved: the rows its leading edge swept (under
+; it going down, over it going up); an enemy's shot there, in its shaft,
+; is taken in: gone.  (A shot coming at a car from the side isn't swept:
+; it goes on, to its rider if there's one.)  A car moved more than 8 lines
+; (made anew) only noted.  The bands first (none moved: done), then the
+; shots once
+car_absorb:     clr     ca_m
+                ldx     #cars
+                clr     ca_i
+cab_b1:         stx     ca_c
+                ldab    ca_i            ; (its before; its band: lo, hi, x)
+                ldx     #ca_oy
+                abx
+                stx     ca_p
+                ldx     ca_c
+                ldd     0,x
+                ldx     ca_p
+                subd    0,x
+                beq     cab_no
+                bmi     cab_up
+                tsta                    ; (down: under its old bottom to
+                bne     cab_no          ; ... under its new)
+                cmpb    #8
+                bhi     cab_no
+                ldd     0,x
+                addd    #CAR_H
+                std     6,x
+                ldx     ca_c
+                ldd     0,x
+                addd    #CAR_H
+                bra     cab_hi
+cab_up:         cmpa    #$FF            ; (up: its new top to its old)
+                bne     cab_no
+                cmpb    #-8
+                bcs     cab_no
+                ldd     0,x
+                std     12,x            ; (hi, for now: lo first below)
+                ldx     ca_c
+                ldd     0,x
+                ldx     ca_p
+                std     6,x
+                ldd     12,x
+cab_hi:         ldx     ca_p
+                std     12,x
+                inc     ca_m
+                bra     cab_nx
+cab_no:         ldx     ca_p            ; (none: hi 0)
+                clr     12,x
+                clr     13,x
+cab_nx:         ldx     ca_c            ; (noted: before, next time)
+                ldd     0,x
+                ldx     ca_p
+                std     0,x
+                inc     ca_i
+                inc     ca_i
+                ldx     ca_c
+                ldab    #CREC
+                abx
+                cpx     #cars+NCAR*CREC
+                bne     cab_b1
+                tst     ca_m
+                beq     cab_r
+                ldx     #shots          ; (the enemies' shots in a band)
+cab_b2:         tst     H_ON,x
+                beq     cab_n2
+                ldaa    H_OWN,x
+                inca
+                beq     cab_n2
+                stx     ca_c
+                clr     ca_i
+cab_b3:         ldab    ca_i            ; (each car's band)
+                ldx     #ca_oy
+                abx
+                stx     ca_p
+                ldd     12,x            ; (none)
+                beq     cab_n3
+                ldx     ca_c            ; (its rows in it)
+                ldd     H_ROW,x
+                ldx     ca_p
+                subd    12,x
+                bcc     cab_n3
+                ldx     ca_c
+                ldd     H_ROW,x
+                addd    #1
+                ldx     ca_p
+                subd    6,x
+                bcs     cab_n3
+                ldaa    ca_i            ; (its pixels in the shaft's inside:
+                ldab    #CREC/2         ; ... the car's record (the index
+                mul                     ; ... counts by 2), its shaft)
+                ldx     #cars
+                abx
+                ldab    9,x
+                aslb
+                aslb
+                ldx     ca_c
+                ldaa    H_X,x
+                adda    #2
+                sba
+                bcs     cab_n3
+                cmpa    #17
+                bcc     cab_n3
+                clr     H_ON,x
+                bra     cab_n4
+cab_n3:         inc     ca_i
+                inc     ca_i
+                ldaa    ca_i
+                cmpa    #2*NCAR
+                bne     cab_b3
+cab_n4:         ldx     ca_c
+cab_n2:         ldab    #HREC
+                abx
+                cpx     #shots+NPOOL*HREC
+                bne     cab_b2
+cab_r:          rts
 
 ; sp_near: enemy sp_rec: carry clear if its floor's rows are on the view
 ; (or within a floor of it)
