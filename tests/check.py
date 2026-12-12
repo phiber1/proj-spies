@@ -166,6 +166,11 @@ def nofoes():
     cars and moves (an enemy touching us would kill us)"""
     return ([f'until:{at("player_init")}'] + [f'poke:{SYM["spies"] + i*16 + 3:04X},00' for i in range(24)]
             + [f'until:{at("lp_end")}', f'poke:{at("top_pend")},00'])   # (and not the top floor's later)
+def foe1():
+    """keys: an enemy on floor 1 (its left stretch), walking right at us (the
+    random placement shifts with code timing: not left to it)"""
+    rec = '006C1F0100' + '1A2E32' + '00' * 8
+    return [f'until:{at("lp_end")}', f'poke:{SYM["spies"] + 2*16:04X},{rec}']
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 
 def t_screen():
@@ -295,7 +300,7 @@ def t_moves():
     jumped_after = any(u[0][8] for u in t[216:])
     t = trace(['type:2'] + nofoes(), ROOF, 200, [('p_mode', 1)])
     roof = any(u[0][0] == 2 for u in t)
-    t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'], {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
+    t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'] + foe1(), {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               200, [('p_fall', 1)])
     touched = any(u[0][0] == 2 for u in t)
     plr = SYM['plr']                    # (put on floor 6 at x 80: right, past its doors to the wall)
@@ -332,7 +337,7 @@ def t_death():
     died = next((k for k in range(400) if t[k][0][0] == 2), None)
     back = died is not None and next((k for k in range(died, 400) if t[k][0][0] == 0), None)
     fell_ok = bool(back) and t[back][1][0] == 2 and t[back][2][2] == 46
-    t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'], {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
+    t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'] + foe1(), {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               260, [('p_fall', 1), ('p_fl', 1), ('spies', 64)])
     died = next((k for k in range(260) if t[k][0][0] == 2), None)
     back = died is not None and next((k for k in range(died, 260) if t[k][0][0] == 0), None)

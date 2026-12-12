@@ -316,11 +316,18 @@ sp_bur          rmb     24              ; each enemy's shots still to fire in
                                         ; ... its aim (a burst: 1-3)
 pl_n            rmb     1               ; doors to paint on the screen: how
 pl_tab          rmb     6*2             ; ... many, each floor, first byte
-da_tab          rmb     4*3             ; doors open (an enemy out): floor,
-                                        ; ... door, updates till it closes
+DA_REC          equ     6
+da_tab          rmb     4*DA_REC        ; doors moving: floor, door, updates
+                                        ; ... left, an enemy waiting to come
+                                        ; ... out (its record, its way)
 ds_f            rmb     1               ; door_set: the floor, door, fill,
 ds_d            rmb     1
 ds_c            rmb     1
+ds_w            rmb     1               ; ... its width open (from the knob's
+ds_bm           rmb     3               ; ... side: black), those pixels'
+ds_o            rmb     1               ; ... masks, scratch
+ds_p            rmb     1
+ds_st           rmb     1
 ds_b0           rmb     1               ; ... its first byte, masks, places
 ds_m            rmb     3
 ds_s            rmb     2
@@ -688,10 +695,9 @@ ps_b3:          jsr     ps_place        ; place it; then the next
                 clr     pl_n            ; (drawn anew: nothing to paint;
                 ldx     #da_tab         ; ... no door open)
 ps_da:          clr     2,x
-                inx
-                inx
-                inx
-                cpx     #da_tab+4*3
+                ldab    #DA_REC
+                abx
+                cpx     #da_tab+4*DA_REC
                 bne     ps_da
                 rts
 ps_f1:          clr     ps_best         ; (the farthest's distance)
@@ -780,6 +786,7 @@ pp_b2:          jsr     rnd             ; (one at random)
                 staa    0,x
                 ldaa    #TXT_ORANGE
                 staa    ds_c
+                clr     ds_w
                 jsr     door_set
                 ldx     #g_used         ; every group's distance: no more
                 clrb                    ; ... than its distance from this
@@ -860,9 +867,67 @@ db_b1:          tstb
 db_r:           rts
 
 ; door_set: door ds_d of floor ds_f filled with ds_c ($55 blue, $AA
-; orange, 0 open: black) in the floor's slot: its door line and its knob
-; line (the knob put back, white, unless open); then to be painted on
-; the screen (pl_tab)
+; orange), open ds_w pixels (0-8: black, from its knob's side) in the
+; floor's slot: its door line and its knob line (the knob put back,
+; white, where it's shut); then to be painted on the screen (pl_tab)
+; ds_open: ds_bm = the masks of door ds_d's ds_w open pixels: from its
+; knob's side (a door left of the center shaft: its right; else its left)
+ds_open:        clr     ds_bm
+                clr     ds_bm+1
+                clr     ds_bm+2
+                ldab    ds_w
+                beq     dso_r
+                stab    ds_p+0
+                ldaa    ds_f            ; (its left pixel, less its first
+                ldab    #8              ; ... byte's: its fill's first, o)
+                mul
+                addd    #hb_dx
+                addb    ds_d
+                adca    #0
+                std     ds_s
+                ldx     ds_s
+                ldaa    0,x
+                inca
+                ldab    ds_b0
+                aslb
+                aslb
+                sba
+                staa    ds_o
+                ldaa    ds_f            ; (left of the shaft: from o+7 down;
+                ldab    #8              ; ... else from o up)
+                mul
+                addd    #hb_floor
+                std     ds_s
+                ldx     ds_s
+                ldab    #1
+                ldaa    6,x
+                cmpa    ds_d
+                bls     dso_f1
+                ldab    #$FF
+                ldaa    ds_o
+                adda    #7
+                staa    ds_o
+dso_f1:         stab    ds_st
+dso_b1:         ldaa    ds_o            ; (each: its pair's mask, its byte)
+                anda    #3
+                ldx     #dso_pm
+                tab
+                abx
+                ldaa    0,x
+                ldab    ds_o
+                lsrb
+                lsrb
+                ldx     #ds_bm
+                abx
+                oraa    0,x
+                staa    0,x
+                ldaa    ds_o
+                adda    ds_st
+                staa    ds_o
+                dec     ds_p
+                bne     dso_b1
+dso_r:          rts
+dso_pm:         fcb     $C0,$30,$0C,$03
 door_set:       ldaa    ds_f
                 ldab    #8
                 mul
@@ -898,6 +963,7 @@ door_set:       ldaa    ds_f
                 staa    ds_m+1
                 ldaa    3,x
                 staa    ds_m+2
+                jsr     ds_open         ; (the open part's pixels: ds_bm)
                 ldaa    ds_f            ; (the places: slot, knob slot,
                 ldab    #32             ; ... door line, knob line)
                 mul
@@ -925,7 +991,14 @@ dst_b1:         ldx     #ds_m           ; (each byte: the fill in its mask)
                 ldx     ds_s
                 anda    0,x
                 staa    dp_r
-                ldaa    dp_n
+                ldx     #ds_bm          ; (the fill: not where it's open)
+                ldab    ds_i
+                abx
+                ldaa    0,x
+                coma
+                anda    dp_n
+                staa    dp_n
+                ldx     ds_s
                 anda    ds_c
                 oraa    dp_r
                 staa    0,x
@@ -966,7 +1039,9 @@ dst_f1:         ldx     ds_s
                 inc     ds_i
                 ldaa    ds_i
                 cmpa    #3
-                bne     dst_b1
+                beq     dst_e
+                jmp     dst_b1
+dst_e:
                 ldab    pl_n            ; (to paint: floor, first byte)
                 cmpb    #6
                 bcc     dst_r
@@ -1175,7 +1250,8 @@ ts_r:           rts
 ; sp_spawn: enemy sp_rec (its floor, its side) anew, out of a blue door
 ; of its side's group (one at random, not red): the door opens, it
 ; stands in it, walking off a way at random; the door closes after
-DOOR_T          equ     24              ; (updates a door stays open)
+DOOR_T          equ     30              ; (updates a door moves and stays
+                                        ; ... open: opening, then shutting)
 ENEMY_DIE       equ     15              ; (updates a shot enemy's crouched,
                                         ; ... dying)
 SPAWN_GAP       equ     30              ; (updates between enemies coming out)
@@ -1267,19 +1343,30 @@ spn_f4:         ldx     sp_rec
 door_open:      ldx     #da_tab
 dop_b1:         tst     2,x
                 beq     dop_f1
-                inx
-                inx
-                inx
-                cpx     #da_tab+4*3
+                ldab    #DA_REC
+                abx
+                cpx     #da_tab+4*DA_REC
                 bne     dop_b1
-                rts
+                rts                     ; (none free: it's out now)
 dop_f1:         ldaa    ds_f
                 staa    0,x
                 ldaa    ds_d
                 staa    1,x
                 ldaa    #DOOR_T
                 staa    2,x
-                clr     ds_c
+                ldd     sp_rec          ; (it waits, unseen, till it's open)
+                std     3,x
+                ldaa    S_DIR,x
+                pshx
+                ldx     sp_rec
+                ldaa    S_DIR,x
+                clr     S_DIR,x
+                pulx
+                staa    5,x
+                ldaa    #3              ; (a third open)
+                staa    ds_w
+                ldaa    #TXT_BLUE
+                staa    ds_c
                 jmp     door_set
 
 ; doors_tick: each open door's time; up: closed (red if it's red, else
@@ -1288,13 +1375,28 @@ doors_tick:     ldx     #da_tab
 dtk_b1:         tst     2,x
                 beq     dtk_nx
                 dec     2,x
-                bne     dtk_nx
                 stx     dp_l
+                ldaa    2,x             ; (its step: by the time left)
+                ldab    #6
+                cmpa    #DOOR_T-2
+                beq     dtk_st
+                cmpa    #6
+                beq     dtk_st
+                ldab    #8
+                cmpa    #DOOR_T-4
+                beq     dtk_op
+                ldab    #3
+                cmpa    #4
+                beq     dtk_st
+                clrb
+                tsta
+                bne     dtk_nx
+dtk_st:         stab    ds_w            ; (that width open)
                 ldaa    0,x
                 staa    ds_f
                 ldaa    1,x
                 staa    ds_d
-                jsr     d_bit
+                jsr     d_bit           ; (its color: red, or blue)
                 ldab    #TXT_BLUE
                 anda    0,x
                 beq     dtk_f1
@@ -1302,11 +1404,47 @@ dtk_b1:         tst     2,x
 dtk_f1:         stab    ds_c
                 jsr     door_set
                 ldx     dp_l
-dtk_nx:         inx
-                inx
-                inx
-                cpx     #da_tab+4*3
+dtk_nx:         ldab    #DA_REC
+                abx
+                cpx     #da_tab+4*DA_REC
                 bne     dtk_b1
+                rts
+dtk_op:         pshb                    ; (open: its enemy out)
+                ldd     3,x
+                beq     dtk_o1
+                ldaa    5,x
+                ldx     3,x
+                staa    S_DIR,x
+                clr     S_OK,x
+                ldx     dp_l
+dtk_o1:         pulb
+                bra     dtk_st
+
+; d_close: door ds_d of floor ds_f shut in steps (a da_tab entry: no
+; enemy; none free: at once)
+d_close:        ldx     #da_tab
+dcl_b1:         tst     2,x
+                beq     dcl_f1
+                ldab    #DA_REC
+                abx
+                cpx     #da_tab+4*DA_REC
+                bne     dcl_b1
+                clr     ds_w            ; (none free: shut now)
+                jsr     d_bit
+                ldab    #TXT_BLUE
+                anda    0,x
+                beq     dcl_f0
+                ldab    #TXT_ORANGE
+dcl_f0:         stab    ds_c
+                jmp     door_set
+dcl_f1:         ldaa    ds_f
+                staa    0,x
+                ldaa    ds_d
+                staa    1,x
+                ldaa    #7
+                staa    2,x
+                clr     3,x
+                clr     4,x
                 rts
 
 ; doors_paint: the doors changed (pl_tab) painted on the screen: their
@@ -3404,8 +3542,7 @@ p_enter:        ldaa    p_fl
                 clr     plr+S_JT
                 clr     plr+S_DT
                 clr     p_st
-                clr     ds_c
-                jsr     door_set
+                jsr     pin_w3          ; (its door: a third open)
                 jsr     p_stand
                 jmp     pm_end
 
@@ -3419,7 +3556,27 @@ pm_inside:      ldaa    p_ph            ; (inside, Z: out now, not waiting)
                 bne     pin_go
 pin_t:          dec     p_tm
                 beq     pin_go
-                jmp     pm_end
+                ldaa    p_ph            ; (going in or out: the door opens
+                cmpa    #2              ; ... on: two thirds, then all)
+                beq     pin_r
+                ldab    #6
+                ldaa    p_tm
+                cmpa    #DOOR_IN-2
+                beq     pin_w
+                ldab    #8
+                cmpa    #DOOR_IN-4
+                bne     pin_r
+pin_w:          stab    ds_w
+                ldaa    p_dfl
+                staa    ds_f
+                ldaa    p_door
+                staa    ds_d
+                ldaa    #TXT_ORANGE
+                staa    ds_c
+                jsr     door_set
+pin_r:          jmp     pm_end
+pin_w3:         ldab    #3              ; (a third open)
+                bra     pin_w
 pin_go:         ldaa    p_dfl
                 staa    ds_f
                 ldaa    p_door
@@ -3428,11 +3585,9 @@ pin_go:         ldaa    p_dfl
                 cmpa    #2
                 beq     pin_out
                 bhi     pin_done
-                ldaa    #1              ; (in: gone, the door shut)
+                ldaa    #1              ; (in: gone, the door shutting)
                 staa    p_hid
-                ldaa    #TXT_ORANGE
-                staa    ds_c
-                jsr     door_set
+                jsr     d_close
                 ldaa    #DOOR_STAY
                 staa    p_tm
                 ldaa    #2
@@ -3450,8 +3605,7 @@ pin_out:        clr     p_hid           ; (out: the door open, us in front)
                 ldaa    0,x
                 inca
                 staa    plr+S_X
-                clr     ds_c
-                jsr     door_set
+                jsr     pin_w3          ; (its door opening)
                 ldaa    #DOOR_IN
                 staa    p_tm
                 ldaa    #3
@@ -3464,13 +3618,11 @@ pin_done:       ldx     #p500           ; (done: 500)
                 staa    ds_f
                 ldaa    p_door
                 staa    ds_d
-                ldaa    #TXT_BLUE       ; (shut, blue: done)
-                staa    ds_c
-                jsr     door_set
-                jsr     d_bit
+                jsr     d_bit           ; (not red: done; it shuts blue)
                 coma
                 anda    0,x
                 staa    0,x
+                jsr     d_close
                 dec     reds_left
                 ldaa    #1
                 staa    p_mode
@@ -4721,7 +4873,7 @@ prg_d1:         tst     2,x
 prg_d2:         inx
                 inx
                 inx
-                cpx     #da_tab+4*3
+                cpx     #da_tab+4*DA_REC
                 bne     prg_d1
                 clr     cars+8          ; (the cars drawn anew)
                 clr     cars+CREC+8
