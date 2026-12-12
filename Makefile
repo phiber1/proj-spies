@@ -3,7 +3,8 @@
 # engine/ git submodule: `git submodule update --init` after cloning).
 #
 #   make                 build/spies.bin (LOADM"SPIES", EXEC on the
-#                        MCX32-SD)
+#                        MCX32-SD) and build/spiesend.bin, the overlay
+#                        the game loads itself (SPIESEND.BIN on the card)
 #   make run             run it in the emulator (an SD folder: build/sd)
 #   make check           headless checks (needs the VMC10 for Linux emulator)
 #   make DEBUG=0         release build: no debug-port writes, no test keys
@@ -18,19 +19,16 @@ CFLAGS  ?= -O2 -Wall -Wextra -std=c11
 
 LOAD     := 6000
 SEGMENTS := 0400-1FFF 6000-ADFF
+OVL      := 5800-5BFF
 CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
             -DDEBUG=$(DEBUG)
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-all: build/spies.bin
+all: build/spies.bin build/spiesend.bin
 
 build:
 	mkdir -p build
-
-# the engine's DECB tool, built from the submodule
-build/p2decb: $(ENGINE)/tools/p2decb.c | build
-	$(CC) $(CFLAGS) -o $@ $<
 
 # the building, the elevator car, the enemies' art: made by the tool
 build/spies_bld.inc: tools/building.py | build
@@ -39,8 +37,8 @@ build/spies_bld.inc: tools/building.py | build
 build/spies_art.inc: tools/building.py | build
 	python3 tools/building.py art > $@
 
-# cpp handles #include/#define, then ASL assembles and p2decb makes the
-# DECB binary, every byte checked to lie in the low or main segment
+# cpp handles #include/#define, then ASL assembles and tools/split.py
+# makes the DECB binaries, every byte checked to lie in their segments
 # (build/flags-DEBUG: a build with other flags assembles again)
 FLAGS := build/flags-$(DEBUG)
 $(FLAGS): | build
@@ -50,16 +48,21 @@ build/spies.s: src/spies.asm $(wildcard src/*.inc) build/spies_bld.inc build/spi
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/spies.p: build/spies.s
 	cd build && asl -q -L -U spies.s
-build/spies.bin: build/spies.p build/p2decb
-	build/p2decb $< $@ $(LOAD) $(SEGMENTS)
+# one assembly, two files: the game (its segments) and the overlay (in
+# the screen's gutter), every byte in one or the other
+build/spies.bin build/spiesend.bin &: build/spies.p tools/split.py
+	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL)
 
-# Run in the emulator: the SD folder holds SPIES.BIN
-run: build/spies.bin
+# Run in the emulator: the SD folder holds SPIES.BIN and SPIESEND.BIN
+run: build/spies.bin build/spiesend.bin
 	mkdir -p $(SD)
-	cp $< $(SD)/SPIES.BIN
+	cp build/spies.bin $(SD)/SPIES.BIN
+	cp build/spiesend.bin $(SD)/SPIESEND.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
 
-check: build/spies.bin
+check: build/spies.bin build/spiesend.bin
+	mkdir -p $(SD)
+	cp build/spiesend.bin $(SD)/SPIESEND.BIN
 	nice -n 19 python3 tests/check.py
 
 clean:

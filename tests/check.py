@@ -85,7 +85,7 @@ LOADS = segments()
 
 def run(cmds):
     pre = [HEADLESS, os.path.join(ROMS, 'MC10.BIN'),
-           'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'), '8k', 'frames:200', 'dbgport:BE00']
+           'mcx32sd:' + os.path.join(ROMS, 'mcx32sd_flash.bin'), '8k', 'sd:' + os.path.join(ROOT, 'build', 'sd'), 'frames:200', 'dbgport:BE00']   # (the card: the overlay)
     return subprocess.run(pre + LOADS + ['pc:6000'] + cmds, capture_output=True, text=True,
                           timeout=3000).stdout
 def mems(out): return [bytes.fromhex(h.replace(' ', '')) for h in re.findall(r'mem [0-9A-F]{4}: ([0-9A-F ]+)', out)]

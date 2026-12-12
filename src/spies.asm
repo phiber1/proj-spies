@@ -57,6 +57,11 @@
 #include "layout.inc"
 
 BAR             equ     16              ; the bar's lines at the top
+OVL_BASE        equ     $5800           ; the overlay (SPIESEND.BIN): in the
+OVL_END         equ     $5BFF           ; ... screen's gutter (see ovl_ld),
+OVL_NEWS        equ     OVL_BASE        ; ... its entries: the news,
+OVL_STEP        equ     OVL_BASE+3      ; ... an update of it or of GAME
+OVL_OVER        equ     OVL_BASE+6      ; ... OVER, GAME OVER
 VIEW            equ     192-BAR         ; the building's lines shown
 STEP_VIEW       equ     3*HB_FLOOR_H    ; a scroll: three floors
 MAX_TOP         equ     HB_ROWS-VIEW    ; (the garage in view: the way down
@@ -207,6 +212,7 @@ max_top         rmb     2               ; the view's lowest top (MAX_PLAY;
 g_open          rmb     1               ; the way down to the garage open
 sc_ph           rmb     1               ; the getaway: its phase, updates left
 sc_t            rmb     1
+ovl_pb          rmb     PB_SIZE         ; the overlay's load: the BIOS's block
 tn_p            rmb     2               ; the news' tune: its chord, updates
 tn_c            rmb     1               ; ... left of it, which of its notes
 tn_i            rmb     1
@@ -4118,219 +4124,51 @@ psc_4:          cmpa    #4              ; (4: away, left, off the screen)
                 staa    van_x
                 cmpa    #-(VAN_PX+4)
                 bne     psc_r
-                inc     sc_ph           ; (gone: the news, its tune)
-                ldaa    #240
-                staa    sc_t
-                jsr     sc_news
-                ldx     #tune
-                stx     tn_p
-                clr     tn_c
-                clr     tn_i
-                ldx     #s_hold
-                ldaa    #9
-                jsr     snd_play
+                inc     sc_ph           ; (gone: the news, its tune: the
+                jsr     ovl_ld          ; ... overlay's, loaded now; none
+                bcs     psc_new0        ; ... there: the next building)
+                jsr     OVL_NEWS
                 jmp     pm_end
-psc_5:          cmpa    #10             ; (10: the game over)
-                beq     psc_ov
-                jsr     tn_step         ; (5: the news a while, or SPACE)
-                dec     sc_t
-                beq     psc_new
-                tst     pm_fire
-                bne     psc_new
-                jmp     pm_end
-psc_new:        clr     tn_p            ; (the tune cut short)
-                clr     tn_p+1
-                jsr     snd_stop
-                jsr     new_bld
-                jmp     pm_end
-
-; tn_step: the tune's next update: its chord's notes in turn, an update
-; each, on the held tone (s_hold: snd_frame keeps the pitch set here)
-tn_step:        ldx     tn_p
-                beq     tn_r
-                tst     tn_c
-                bne     tn_f1
-                ldab    0,x             ; (a chord's length; 0: the end)
-                beq     tn_end
-                stab    tn_c
-tn_f1:          dec     tn_c
-                ldab    tn_i
-                incb
-                cmpb    #3
-                bcs     tn_f2
-                clrb
-tn_f2:          stab    tn_i
-                aslb
-                abx
-                ldd     1,x
-                std     snd_half
-                tst     tn_c
-                bne     tn_r
-                ldx     tn_p            ; (the next chord)
-                ldab    #7
-                abx
-                stx     tn_p
-tn_r:           rts
-tn_end:         clr     tn_p
-                clr     tn_p+1
-                jmp     snd_stop
-psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
-                beq     psc_ng          ; ... a new game)
-                tst     pm_fire
-                bne     psc_ng
-                jmp     pm_end
-psc_ng:         jsr     new_game0
+psc_5:          jsr     OVL_STEP        ; (5 the news, 10 GAME OVER: the
+                bcc     psc_e           ; ... overlay's; carry: over, A 0:
+                tsta                    ; ... the next building, else a
+                beq     psc_new0        ; ... new game)
+                jsr     new_game0
                 clr     lvl
-                jsr     new_bld
-                jmp     pm_end
+psc_new0:       jsr     new_bld
+psc_e:          jmp     pm_end
 
-; g_over: dead with no life in reserve: GAME OVER, big, mid-view (a
-; sad sound), a while, then a new game
-g_over:         ldaa    #4
-                staa    p_mode
-                ldaa    #10
-                staa    sc_ph
-                ldaa    #150
-                staa    sc_t
-                ldx     #TXT_AT(BAR+58,9)   ; (a black box round it: 8 lines,
-                ldd     #13*256+26          ; ... 2 bytes, each side)
-                jsr     box_clr
-                ldaa    #TXT_ORANGE
-                staa    txt_col
-                ldx     #TXT_AT(BAR+66,11)
-                ldd     #s_over
-                jsr     txt_str2
-                ldx     #s_gover
-                ldaa    #9
-                jmp     snd_play
-s_gover:        fcb     8, SND_TONE
-                fdb     1356, 0
-                fcb     8, SND_TONE
-                fdb     1520, 0
-                fcb     8, SND_TONE
-                fdb     1708, 0
-                fcb     20, SND_TONE
-                fdb     2283, 30
-                fcb     0
+; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
+; there: a new game at once)
+g_over:         jsr     ovl_ld
+                bcs     gov_e
+                jmp     OVL_OVER
+gov_e:          jsr     new_game0
+                clr     lvl
+                jmp     new_bld
 
-; sc_news: BUILDING n CLEARED / MISSION ACCOMPLISHED!, big, mid-view
-sc_news:        ldx     #s_bld          ; ("BUILDING ", n, " CLEARED")
-                ldd     #s_bld1
-                jsr     str_cpy
-                ldaa    lvl             ; (n: its digits)
-                clrb
-snw_b1:         cmpa    #10
-                bcs     snw_f1
-                suba    #10
-                incb
-                bra     snw_b1
-snw_f1:         psha
-                tstb
-                beq     snw_f2
-                addb    #'0'
-                stab    0,x
+; ovl_ld: the overlay (OVL_FILE, at OVL_BASE: the screen's gutter, free
+; once the van's gone or the game's over; new_bld makes its contents
+; anew) loaded from the SD card through the MCX BIOS.  Carry: not there
+ovl_ld:         jsr     snd_stop
+                ldx     #ovl_pb         ; (the parameter block: all 0 but
+                ldab    #PB_SIZE        ; ... the name, its length, the
+ol_b1:          clr     0,x             ; ... mode)
                 inx
-snw_f2:         pula
-                adda    #'0'
-                staa    0,x
-                inx
-                ldd     #s_bld2
-                jsr     str_cpy
-                clr     0,x
-                ldx     #TXT_AT(BAR+48,3)   ; (a black box round it all: 8
-                ldd     #26*256+66          ; ... lines, 2 bytes, each side)
-                jsr     box_clr
-                ldaa    #TXT_ORANGE     ; (orange: it shows on the building)
-                staa    txt_col
-                ldx     #TXT_AT(BAR+56,7)
-                ldd     #s_bld
-                jsr     txt_str2
-                ldx     #TXT_AT(BAR+76,5)
-                ldd     #s_done
-                jsr     txt_str2
-                clr     bonus           ; (the bonus: 1,000 a building, the
-                clr     bonus+2         ; ... tenth on 10,000)
-                ldaa    lvl
-                cmpa    #10
-                bcs     snw_b0
-                ldaa    #$01
-                staa    bonus
-                clr     bonus+1
-                bra     snw_b9
-snw_b0:         asla
-                asla
-                asla
-                asla
-                staa    bonus+1
-snw_b9:         ldx     #bonus
-                jsr     add_pts
-                ldx     #TXT_AT(BAR+96,10)
-                ldd     #s_bonus
-                jsr     txt_str2
-                tst     bonus
-                beq     snw_b8
-                ldd     #s_10k
-                jmp     txt_str2
-snw_b8:         pshx                    ; (its 4 digits: n000)
-                ldx     #s_bld
-                ldaa    bonus+1
-                lsra
-                lsra
-                lsra
-                lsra
-                adda    #'0'
-                staa    0,x
-                ldaa    #'0'
-                staa    1,x
-                staa    2,x
-                staa    3,x
-                clr     4,x
-                pulx
-                ldd     #s_bld
-                jmp     txt_str2
-; box_clr: X = a screen place, A = bytes across, B = lines: all black
-box_clr:        staa    sp_t
-bxc_b1:         ldaa    sp_t
-                pshx
-bxc_b2:         clr     0,x
-                inx
-                deca
-                bne     bxc_b2
-                pulx
-                pshb
-                ldab    #ROW_BYTES
-                abx
-                pulb
                 decb
-                bne     bxc_b1
-                rts
-; str_cpy: X = to, D = a string (0 ended): copied (not the 0); X past it
-str_cpy:        std     sk_l
-scp_b1:         pshx
-                ldx     sk_l
-                ldaa    0,x
-                inx
-                stx     sk_l
-                pulx
-                tsta
-                beq     scp_r
-                staa    0,x
-                inx
-                bra     scp_b1
-scp_r:          rts
-s_bld1:         fcc     "BUILDING "
-                fcb     0
-s_bld2:         fcc     " CLEARED"
-                fcb     0
-s_done:         fcc     "MISSION ACCOMPLISHED!"
-                fcb     0
-s_bonus:        fcc     "BONUS "
-                fcb     0
-s_10k:          fcc     "10000"
-                fcb     0
-s_over:         fcc     "GAME OVER"
-                fcb     0
-; the getaway's sounds: the van's door, its engine pulling away, the news
+                bne     ol_b1
+                ldd     #s_ovl
+                std     ovl_pb+PB_NAME
+                ldaa    #8
+                staa    ovl_pb+PB_NLEN
+                ldaa    #PB_LOADM
+                staa    ovl_pb+PB_MODE
+                clra                    ; (the SD card)
+                ldab    #BIOS_LOAD
+                ldx     #ovl_pb
+                jmp     MCX_BIOS
+s_ovl:          fcc     "SPIESEND"
+
 s_door:         fcb     4, SND_NOISE
                 fdb     3600, 0
                 fcb     0
@@ -4386,7 +4224,8 @@ nb_b2:          staa    0,x
                 std     vt_to
                 ldaa    #1
                 staa    first
-                rts
+                jsr     van_mk          ; (the gutter's made anew: the
+                jmp     us_mirror       ; ... overlay may have been there)
 
 ; van_draw: the van, in the garage, in view (the way down open): drawn
 ; anew after a scroll, a move, or the first time; the column it leaves
@@ -6788,6 +6627,232 @@ vm_b2:          ldx     sp_s
                 dec     sp_cnt
                 bne     vm_b1
                 rts
+                LOW_CHECK
+
+; ------------------------------------------------------------ the overlay
+; SPIESEND.BIN: at OVL_BASE (the screen's gutter), loaded by ovl_ld when
+; the van's gone (the news) or the game's over; assembled with the game
+; (its symbols), split off by tools/split.py.  Its entries: a jump each
+                org     OVL_BASE
+                jmp     ov_news
+                jmp     ov_step
+                jmp     ov_over
+; ov_news: the news up, a while; its tune
+ov_news:        ldaa    #240
+                staa    sc_t
+                jsr     sc_news
+                ldx     #tune
+                stx     tn_p
+                clr     tn_c
+                clr     tn_i
+                ldx     #s_hold
+                ldaa    #9
+                jmp     snd_play
+; ov_step: an update of the news (sc_ph 5) or GAME OVER (10): carry
+; clear, on; set, over (A: 0 the next building, 1 a new game)
+ov_step:        ldaa    sc_ph
+                cmpa    #10             ; (10: the game over)
+                beq     psc_ov
+                jsr     tn_step         ; (5: the news a while, or SPACE)
+                dec     sc_t
+                beq     psc_new
+                tst     pm_fire
+                bne     psc_new
+                clc
+                rts
+psc_new:        jsr     tn_end          ; (the tune cut short; over: the
+                clra                    ; ... next building)
+                sec
+                rts
+
+; tn_step: the tune's next update: its chord's notes in turn, an update
+; each, on the held tone (s_hold: snd_frame keeps the pitch set here)
+tn_step:        ldx     tn_p
+                beq     tn_r
+                tst     tn_c
+                bne     tn_f1
+                ldab    0,x             ; (a chord's length; 0: the end)
+                beq     tn_end
+                stab    tn_c
+tn_f1:          dec     tn_c
+                ldab    tn_i
+                incb
+                cmpb    #3
+                bcs     tn_f2
+                clrb
+tn_f2:          stab    tn_i
+                aslb
+                abx
+                ldd     1,x
+                std     snd_half
+                tst     tn_c
+                bne     tn_r
+                ldx     tn_p            ; (the next chord)
+                ldab    #7
+                abx
+                stx     tn_p
+tn_r:           rts
+tn_end:         clr     tn_p
+                clr     tn_p+1
+                jmp     snd_stop
+psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
+                beq     psc_ng          ; ... a new game)
+                tst     pm_fire
+                bne     psc_ng
+                clc
+                rts
+psc_ng:         ldaa    #1              ; (over: a new game)
+                sec
+                rts
+
+
+; ov_over: GAME OVER, big, mid-view (a sad sound), a while, then a new
+; game
+ov_over:        ldaa    #4
+                staa    p_mode
+                ldaa    #10
+                staa    sc_ph
+                ldaa    #150
+                staa    sc_t
+                ldx     #TXT_AT(BAR+58,9)   ; (a black box round it: 8 lines,
+                ldd     #13*256+26          ; ... 2 bytes, each side)
+                jsr     box_clr
+                ldaa    #TXT_ORANGE
+                staa    txt_col
+                ldx     #TXT_AT(BAR+66,11)
+                ldd     #s_over
+                jsr     txt_str2
+                ldx     #s_gover
+                ldaa    #9
+                jmp     snd_play
+s_gover:        fcb     8, SND_TONE
+                fdb     1356, 0
+                fcb     8, SND_TONE
+                fdb     1520, 0
+                fcb     8, SND_TONE
+                fdb     1708, 0
+                fcb     20, SND_TONE
+                fdb     2283, 30
+                fcb     0
+
+; sc_news: BUILDING n CLEARED / MISSION ACCOMPLISHED!, big, mid-view
+sc_news:        ldx     #s_bld          ; ("BUILDING ", n, " CLEARED")
+                ldd     #s_bld1
+                jsr     str_cpy
+                ldaa    lvl             ; (n: its digits)
+                clrb
+snw_b1:         cmpa    #10
+                bcs     snw_f1
+                suba    #10
+                incb
+                bra     snw_b1
+snw_f1:         psha
+                tstb
+                beq     snw_f2
+                addb    #'0'
+                stab    0,x
+                inx
+snw_f2:         pula
+                adda    #'0'
+                staa    0,x
+                inx
+                ldd     #s_bld2
+                jsr     str_cpy
+                clr     0,x
+                ldx     #TXT_AT(BAR+48,3)   ; (a black box round it all: 8
+                ldd     #26*256+66          ; ... lines, 2 bytes, each side)
+                jsr     box_clr
+                ldaa    #TXT_ORANGE     ; (orange: it shows on the building)
+                staa    txt_col
+                ldx     #TXT_AT(BAR+56,7)
+                ldd     #s_bld
+                jsr     txt_str2
+                ldx     #TXT_AT(BAR+76,5)
+                ldd     #s_done
+                jsr     txt_str2
+                clr     bonus           ; (the bonus: 1,000 a building, the
+                clr     bonus+2         ; ... tenth on 10,000)
+                ldaa    lvl
+                cmpa    #10
+                bcs     snw_b0
+                ldaa    #$01
+                staa    bonus
+                clr     bonus+1
+                bra     snw_b9
+snw_b0:         asla
+                asla
+                asla
+                asla
+                staa    bonus+1
+snw_b9:         ldx     #bonus
+                jsr     add_pts
+                ldx     #TXT_AT(BAR+96,10)
+                ldd     #s_bonus
+                jsr     txt_str2
+                tst     bonus
+                beq     snw_b8
+                ldd     #s_10k
+                jmp     txt_str2
+snw_b8:         pshx                    ; (its 4 digits: n000)
+                ldx     #s_bld
+                ldaa    bonus+1
+                lsra
+                lsra
+                lsra
+                lsra
+                adda    #'0'
+                staa    0,x
+                ldaa    #'0'
+                staa    1,x
+                staa    2,x
+                staa    3,x
+                clr     4,x
+                pulx
+                ldd     #s_bld
+                jmp     txt_str2
+; box_clr: X = a screen place, A = bytes across, B = lines: all black
+box_clr:        staa    sp_t
+bxc_b1:         ldaa    sp_t
+                pshx
+bxc_b2:         clr     0,x
+                inx
+                deca
+                bne     bxc_b2
+                pulx
+                pshb
+                ldab    #ROW_BYTES
+                abx
+                pulb
+                decb
+                bne     bxc_b1
+                rts
+; str_cpy: X = to, D = a string (0 ended): copied (not the 0); X past it
+str_cpy:        std     sk_l
+scp_b1:         pshx
+                ldx     sk_l
+                ldaa    0,x
+                inx
+                stx     sk_l
+                pulx
+                tsta
+                beq     scp_r
+                staa    0,x
+                inx
+                bra     scp_b1
+scp_r:          rts
+s_bld1:         fcc     "BUILDING "
+                fcb     0
+s_bld2:         fcc     " CLEARED"
+                fcb     0
+s_done:         fcc     "MISSION ACCOMPLISHED!"
+                fcb     0
+s_bonus:        fcc     "BONUS "
+                fcb     0
+s_10k:          fcc     "10000"
+                fcb     0
+s_over:         fcc     "GAME OVER"
+                fcb     0
+; the getaway's sounds: the van's door, its engine pulling away, the news
 ; the news' tune: chords (length, three notes' half-periods), their notes
 ; in turn on a held tone
 s_hold:         fcb     250, SND_TONE
@@ -6804,7 +6869,9 @@ tune:           fcb     6               ; (G: G4 B4 D5)
                 fcb     36              ; (C: E5 G5 C6)
                 fdb     679, 571, 428
                 fcb     0
-                LOW_CHECK
+                if      *>OVL_END+1
+                error   "the overlay's past OVL_END"
+                endif
                 if      (CPV_L<>SIDE_L_B)||(CPV_C<>SHAFT_B)||(CPV_R<>SIDE_R_B)
                 error   "CPV_L, CPV_C, CPV_R: not the building's shafts"
                 endif
