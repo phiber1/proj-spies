@@ -150,8 +150,8 @@ JUMPS = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x0
 # (out on floor 2, the car gone up: across the empty shaft; back, short: a fall past the
 # view; the next of us out at the top, the car gone below: its cable touched, a fall to its
 # roof; the next, riding down)
-ROOF = {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00, 200: 0x10, 202: 0x00, 215: 0x02,
-        225: 0x00, 230: 0x01, 232: 0x00, 250: 0x04, 262: 0x00, 400: 0x08, 420: 0x00}
+ROOF = {0: 0x04, 20: 0x00, 205: 0x08, 225: 0x08, 235: 0x00, 275: 0x10, 277: 0x00, 290: 0x02,
+        300: 0x00, 305: 0x01, 307: 0x00, 325: 0x04, 337: 0x00, 475: 0x08, 495: 0x00}
 # (out at the top, left; the car a floor down, its roof level with us: onto it, against the
 # cable; a shot, a crouch, riding down; a jump; off at the floor below; the car gone on:
 # walking into its empty shaft, a fall)
@@ -226,7 +226,7 @@ def t_view():
     """riding a car's roof down the building: the view follows, never
     shaking (back and forth while the car stops at a floor), us always
     on it"""
-    n, script = 1300, {0: 0x04, 20: 0x00, 130: 0x08, 150: 0x08, 160: 0x00}
+    n, script = 1300, {0: 0x04, 20: 0x00, 205: 0x08, 225: 0x08, 235: 0x00}
     cmds = ['type:2'] + nofoes() + [f'until:{at("lp_end")}']
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("vt")},2', f'mem:{at("plr")},2',
@@ -298,7 +298,7 @@ def t_moves():
     went_in = any(u[1][0] == 3 for u in t)
     done = t[0][2][0] - t[-1][2][0] == 1
     jumped_after = any(u[0][8] for u in t[216:])
-    t = trace(['type:2'] + nofoes(), ROOF, 200, [('p_mode', 1)])
+    t = trace(['type:2'] + nofoes(), ROOF, 300, [('p_mode', 1)])
     roof = any(u[0][0] == 2 for u in t)
     t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'] + foe1(), {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               200, [('p_fall', 1)])
@@ -331,11 +331,11 @@ def t_death():
             cmds += stick(script, k) + [f'until:{at("lp_end")},1'] + [f'mem:{at(a)},{m}' for a, m in names]
         ms = mems(run(cmds))
         return [ms[len(names)*k:len(names)*k+len(names)] for k in range(n)]
-    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08, 268: 0x00,
-            270: 0x05, 272: 0x00}
-    t = trace(['type:2'] + nofoes(), fall, 400, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
-    died = next((k for k in range(400) if t[k][0][0] == 2), None)
-    back = died is not None and next((k for k in range(died, 400) if t[k][0][0] == 0), None)
+    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
+            345: 0x05, 347: 0x00}
+    t = trace(['type:2'] + nofoes(), fall, 500, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
+    died = next((k for k in range(500) if t[k][0][0] == 2), None)
+    back = died is not None and next((k for k in range(died, 500) if t[k][0][0] == 0), None)
     fell_ok = bool(back) and t[back][1][0] == 2 and t[back][2][2] == 46
     t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'] + foe1(), {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               260, [('p_fall', 1), ('p_fl', 1), ('spies', 64)])
@@ -381,11 +381,11 @@ def t_score():
     bonus = trace(['type:2'] + nofoes() + [f'poke:{at("reds_left")},00'],
                   {0: 0x02, 308: 0x00, 312: 0x08, 346: 0x00, 560: 0x08, 576: 0x00, 580: 0x02, 610: 0x00}, 760)[-1][0].hex()
     life = trace(seed + [f'poke:{at("score")},009900'], RED, 240)[-1][1][0]
-    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 232: 0x09, 234: 0x00, 260: 0x08, 268: 0x00,
-            270: 0x05, 272: 0x00}
-    t = trace(['type:2'] + nofoes() + [f'poke:{at("lives")},00'], fall, 600)
-    ov = next((k for k in range(600) if t[k][4][0] == 10), None)
-    new = next((k for k in range(ov, 600) if t[k][3][0] == 0), None) if ov else None
+    fall = {0: 0x02, 84: 0x01, 112: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
+            345: 0x05, 347: 0x00}
+    t = trace(['type:2'] + nofoes() + [f'poke:{at("lives")},00'], fall, 800)
+    ov = next((k for k in range(800) if t[k][4][0] == 10), None)
+    new = next((k for k in range(ov, 800) if t[k][3][0] == 0), None) if ov else None
     fresh = bool(new) and t[new][1][0] == 2 and t[new][2][0] == 1 and t[new][0] == b'\0\0\0'
     ok = door == '000500' and bonus == '001000' and life == 3 and fresh
     check('score', ok, f'a red door: {door}; the bonus: {bonus}; past 10,000: {life} lives; game over, then a new '

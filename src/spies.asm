@@ -207,6 +207,9 @@ max_top         rmb     2               ; the view's lowest top (MAX_PLAY;
 g_open          rmb     1               ; the way down to the garage open
 sc_ph           rmb     1               ; the getaway: its phase, updates left
 sc_t            rmb     1
+tn_p            rmb     2               ; the news' tune: its chord, updates
+tn_c            rmb     1               ; ... left of it, which of its notes
+tn_i            rmb     1
 van_x           rmb     1               ; the van: its x (signed), as drawn,
 van_ox          rmb     1               ; ... drawn at all
 van_ok          rmb     1
@@ -1688,8 +1691,8 @@ smv_b1:         stx     sp_rec
                 tst     S_DIR,x
                 beq     smv_skip
                 ldaa    S_POSE,x        ; (gone: hit: taken off, its wait,
-                cmpa    #$FF            ; ... then even odds another comes
-                bne     smv_al          ; ... out of a blue door there)
+                cmpa    #$FF            ; ... then another comes out of a
+                bne     smv_al          ; ... blue door there)
                 tst     S_OK,x
                 bne     smv_skip
                 dec     S_WT,x
@@ -1702,13 +1705,7 @@ smv_b1:         stx     sp_rec
                 inca
                 staa    S_WT,x
                 bra     smv_skip
-smv_sb:         jsr     si_bit
-                tstb
-                bne     smv_sp
-                ldx     sp_rec
-                clr     S_DIR,x
-                bra     smv_skip
-smv_sp:         jsr     sp_spawn
+smv_sb:         jsr     sp_spawn
                 bra     smv_skip
 smv_al:
                 jsr     sp_near         ; (its floor on the view, near it)
@@ -1726,8 +1723,8 @@ smv_f0:         ldx     sp_rec
                 clr     S_DT,x
                 jsr     rnd
                 ldx     sp_rec
-                andb    #127
-                addb    #60
+                andb    #63             ; (1-3 s: floors not left empty)
+                addb    #30
                 stab    S_WT,x
 smv_dg:         jmp     smv_nx
 smv_lv:         ldd     p_ref           ; (not on our floor: it patrols, no
@@ -4071,23 +4068,62 @@ psc_4:          cmpa    #4              ; (4: away, left, off the screen)
                 staa    van_x
                 cmpa    #-(VAN_PX+4)
                 bne     psc_r
-                inc     sc_ph           ; (gone: the news)
-                ldaa    #120
+                inc     sc_ph           ; (gone: the news, its tune)
+                ldaa    #240
                 staa    sc_t
                 jsr     sc_news
-                ldx     #s_clear
+                ldx     #tune
+                stx     tn_p
+                clr     tn_c
+                clr     tn_i
+                ldx     #s_hold
                 ldaa    #9
                 jsr     snd_play
                 jmp     pm_end
 psc_5:          cmpa    #10             ; (10: the game over)
                 beq     psc_ov
-                dec     sc_t            ; (5: the news a while, or SPACE)
+                jsr     tn_step         ; (5: the news a while, or SPACE)
+                dec     sc_t
                 beq     psc_new
                 tst     pm_fire
                 bne     psc_new
                 jmp     pm_end
-psc_new:        jsr     new_bld
+psc_new:        clr     tn_p            ; (the tune cut short)
+                clr     tn_p+1
+                jsr     snd_stop
+                jsr     new_bld
                 jmp     pm_end
+
+; tn_step: the tune's next update: its chord's notes in turn, an update
+; each, on the held tone (s_hold: snd_frame keeps the pitch set here)
+tn_step:        ldx     tn_p
+                beq     tn_r
+                tst     tn_c
+                bne     tn_f1
+                ldab    0,x             ; (a chord's length; 0: the end)
+                beq     tn_end
+                stab    tn_c
+tn_f1:          dec     tn_c
+                ldab    tn_i
+                incb
+                cmpb    #3
+                bcs     tn_f2
+                clrb
+tn_f2:          stab    tn_i
+                aslb
+                abx
+                ldd     1,x
+                std     snd_half
+                tst     tn_c
+                bne     tn_r
+                ldx     tn_p            ; (the next chord)
+                ldab    #7
+                abx
+                stx     tn_p
+tn_r:           rts
+tn_end:         clr     tn_p
+                clr     tn_p+1
+                jmp     snd_stop
 psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
                 beq     psc_ng          ; ... a new game)
                 tst     pm_fire
@@ -4148,7 +4184,7 @@ snw_f2:         pula
                 ldd     #s_bld2
                 jsr     str_cpy
                 clr     0,x
-                ldaa    #TXT_WHITE
+                ldaa    #TXT_ORANGE     ; (orange: it shows on the building)
                 staa    txt_col
                 ldx     #TXT_AT(BAR+56,7)
                 ldd     #s_bld
@@ -4228,15 +4264,6 @@ s_door:         fcb     4, SND_NOISE
                 fcb     0
 s_van:          fcb     36, SND_TONE
                 fdb     7000, -90
-                fcb     0
-s_clear:        fcb     5, SND_TONE
-                fdb     855, 0          ; (C5)
-                fcb     5, SND_TONE
-                fdb     679, 0          ; (E5)
-                fcb     5, SND_TONE
-                fdb     571, 0          ; (G5)
-                fcb     16, SND_TONE
-                fdb     427, 0          ; (C6)
                 fcb     0
 
 ; new_bld: the next building: a level on (harder), its red doors, its
@@ -5391,7 +5418,16 @@ ct_r:           rts
 car_move:       jsr     cm_hurry        ; (the center car out of view: its
                 tst     cpause          ; ... pauses half, its speed twice:
                 beq     cm_go           ; ... back to us in half the time)
-                dec     cpause
+                ldaa    p_mode          ; (at our floor, us on it or in a
+                lsra                    ; ... door there, modes 1 and 3: its
+                bcc     cm_p0           ; ... pause twice as long)
+                ldaa    p_fl
+                cmpa    cfl
+                bne     cm_p0
+                ldaa    tick
+                lsra
+                bcs     cm_r0
+cm_p0:          dec     cpause
                 beq     cm_r0
                 tst     cm_h
                 beq     cm_r0
@@ -6633,6 +6669,22 @@ s_got:          fcb     4, SND_TONE
                 fdb     339, 0          ; (E6)
                 fcb     10, SND_TONE
                 fdb     254, 0          ; (A6)
+                fcb     0
+; the news' tune: chords (length, three notes' half-periods), their notes
+; in turn on a held tone
+s_hold:         fcb     250, SND_TONE
+                fdb     855, 0
+                fcb     0
+tune:           fcb     6               ; (G: G4 B4 D5)
+                fdb     1141, 906, 762
+                fcb     12              ; (C: C5 E5 G5)
+                fdb     855, 679, 571
+                fcb     9               ; (F: C5 F5 A5)
+                fdb     855, 641, 508
+                fcb     9               ; (G: B4 D5 G5)
+                fdb     906, 762, 571
+                fcb     36              ; (C: E5 G5 C6)
+                fdb     679, 571, 428
                 fcb     0
                 LOW_CHECK
                 if      (CPV_L<>SIDE_L_B)||(CPV_C<>SHAFT_B)||(CPV_R<>SIDE_R_B)
