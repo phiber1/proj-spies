@@ -3139,9 +3139,9 @@ player_init:    clr     p_mode          ; (in the elevator, at the top)
                 std     S_ROW,x
                 ldx     #cars           ; (the center car: us in it; it goes
                 jsr     p_set           ; ... down after its pause, steered or
-                ldaa    #1              ; ... not: no waiting at the top)
-                staa    cars+13
-                clr     c0_wait
+                ldaa    #1              ; ... not; but stepped out of at the
+                staa    cars+13         ; ... top, it waits there for us till
+                staa    c0_wait         ; ... it's taken us away)
                 rts
 
 ; p_set: X = our car's record: p_car, its shaft's byte, pixel, our x in it
@@ -5336,8 +5336,6 @@ ct_hold:        ldaa    c_pt            ; (held at an end: a pause after)
                 rts
 ct_f2:          tst     p_rem           ; (let go between floors: on)
                 bne     ct_mv
-                tst     c0_wait         ; (the game's start: still ours)
-                bne     ct_r
                 tst     cpause          ; (at a floor: its pause, then on
                 beq     ct_go           ; ... its own way)
                 dec     cpause
@@ -5352,7 +5350,8 @@ ct_go:          ldaa    p_cfl           ; (at its ends: the other way)
 ct_g1:          cmpa    c_fmin
                 bne     ct_mv
                 clr     cdir
-ct_mv:          jsr     c_ends          ; (at its shaft's end: the other way)
+ct_mv:          clr     c0_wait         ; (moving with us: no more waiting)
+                jsr     c_ends          ; (at its shaft's end: the other way)
                 ldd     cy
                 tst     cdir
                 bne     ct_m1
@@ -5523,7 +5522,8 @@ cmv_b1:         stx     c_rec
                 bra     cmv_f2
 cmv_f1:         cpx     p_car           ; (ours, us in its shaft, on our way
                 bne     cmv_f1a         ; ... in or out: it stays)
-                clr     c0_wait         ; (we've stepped out: no more waiting)
+                tst     c0_wait         ; (stepped out of at the start: it
+                bne     cmv_f2          ; ... waits for us at the top)
                 tst     p_fall          ; (us falling, or fallen, or
                 bne     cmv_f2          ; ... scrunched on its roof, or
                 tst     p_sq            ; ... getting away: it stays)
