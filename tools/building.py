@@ -261,10 +261,10 @@ DIE = {                 # our death: doubled over (head bowed, arms in at
         ".BB..BB.", "BB....BB", "B......B"],
 }
 DIE_POSES = ("buckle", "slump")
-EDIE = {                # an enemy shot: flat on his back, legs up, his hat
-    "flat": ["........"] * 10 + [   # ... by his head (nothing like a crouch)
-        "......WW", ".....WW.", ".OO.WW..", "WOOWWW..", "WWWWWWW.",
-        ".WWWWWW."],
+EDIE = {                # an enemy shot, dying: slumped, bareheaded, its hat
+    "flat": [".....WW.", "....WWWW"] + ["........"] * 7 + [   # ... knocked up
+        "...OO...", "..OOOO..", ".WWWWWW.", "WWWWWWWW", "W.WWWW.W",    # ... in
+        ".WW..WW.", "WW....WW"],                                  # ... the air
 }
 VAN = [                 # the getaway van, facing left (it drives off that
     "........WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..",   # ... way): 40 pixels, rows
