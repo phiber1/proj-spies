@@ -4407,11 +4407,18 @@ gc_b1:          staa    0,x
                 ldaa    #8
                 jmp     snd_play
 gc_r:           rts
-; s_open: the way down open: a low rumble, a rising note
-s_open:         fcb     10, SND_NOISE
-                fdb     2600, 0
-                fcb     14, SND_TONE
-                fdb     1600, -50
+; s_open: the way down open: two heavy clunks (a lock), then a long
+; rising sweep
+s_open:         fcb     3, SND_NOISE
+                fdb     900, 0
+                fcb     4, SND_REST
+                fdb     0, 0
+                fcb     3, SND_NOISE
+                fdb     900, 0
+                fcb     6, SND_REST
+                fdb     0, 0
+                fcb     30, SND_TONE
+                fdb     2400, -50
                 fcb     0
 
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
