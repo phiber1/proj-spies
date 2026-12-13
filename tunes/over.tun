@@ -4,31 +4,20 @@
 # bare fifth held, unresolved
 # (vol 2: clipped where the voices peak together: nearly as loud as the
 # square sounds, with an edge of urgency)
-# (4/4 at 100 a minute: a quarter 600 ms; every note on a beat or half
-# beat, sounding 3/4 of its slot, the rest a breath)
 vol 2
-A3 A4      112
--           38
-F3 F4      112
--           38
-D3 D4      112
--           38
-D3 A3      562
--          188
--         1200
-D3 A3      450
--          150
-D3 A3      225
--           75
-D3 A3      225
--           75
-C3 C4      900
--          300
-C3 G4      450
--          150
-C3 C4      450
--          150
-D3 A3      900
--          300
-D3 A3     1800
--          600
+A3 A4     130
+F3 F4     130
+D3 D4     130
+D3 A3     600
+-         150
+D3 A3     500
+-          80
+D3 A3     250
+-          30
+D3 A3     250
+-          30
+C3 C4     900
+-         120
+C3 G4     700
+C3 C4     500
+D3 A3    1800

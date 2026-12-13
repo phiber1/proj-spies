@@ -1,14 +1,11 @@
 # sting.tun: the game begins (HI-RISE SPIES): dum, dum, dum-dum
 # (vol 1.6: Mark: at 2 the clipping hurt its harmony; 1.6 still near
 # the square sounds)
-# (4/4 at 100 a minute: a quarter 600 ms; every note on a beat or half
-# beat, sounding 3/4 of its slot, the rest a breath)
 vol 1.6
-D3 A3      450
--          150
-D3 A3      450
--          150
-D3 A3      225
--           75
-D3 D4      675
--          225
+D3 A3     170
+-         130
+D3 A3     170
+-         130
+D3 A3     110
+-          40
+D3 D4     600
