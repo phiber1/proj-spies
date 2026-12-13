@@ -1155,10 +1155,8 @@ dop_f1:         ldaa    ds_f
                 clr     S_DIR,x
                 pulx
                 staa    5,x
-                ldaa    ds_f            ; (its creak, its floor on the view)
-                ldx     #s_creak
-                jsr     door_snd
-                ldaa    #3              ; (a third open)
+                ldaa    #3              ; (a third open: silent, the bass
+                                        ; ... line playing)
                 staa    ds_w
                 ldaa    #TXT_BLUE
                 staa    ds_c
@@ -1185,10 +1183,7 @@ dtk_b1:         tst     2,x
                 beq     dtk_st
                 tsta
                 bne     dtk_nx
-                ldaa    0,x             ; (shut: a thud, on the view)
-                ldx     #s_shut
-                jsr     door_snd
-                ldx     dp_l
+                ldx     dp_l            ; (shut: silent)
                 clrb
 dtk_st:         stab    ds_w            ; (that width open)
                 ldaa    0,x
@@ -1278,19 +1273,6 @@ ec_live:        tst     S_DIR,x
                 rts
 ecl_no:         clc
                 rts
-
-; door_snd: X = a door's sound, A = its floor: played if the floor's on
-; the view (a door off it, unseen, is unheard too)
-door_snd:       ldab    #HB_FLOOR_H     ; (its door rows, 8 to 52 down the
-                mul                     ; ... floor: some of them on it)
-                addd    #HB_TOP+8+44
-                subd    vt              ; (their bottom below the view's top)
-                bls     dsn_r
-                subd    #VIEW+44        ; (their top above the view's end)
-                bcc     dsn_r
-                ldaa    #2
-                jmp     snd_play
-dsn_r:          rts
 
 ; d_close: door ds_d of floor ds_f shut in steps (a da_tab entry: no
 ; enemy; none free: at once)
@@ -3664,12 +3646,8 @@ pin_w:          stab    ds_w
                 staa    ds_c
                 jsr     door_set
 pin_r:          jmp     pm_end
-pin_w3:         bsr     snd_dr          ; (a third open: its creak)
-                ldab    #3
-                bra     pin_w
-snd_dr:         ldx     #s_creak
-                ldaa    #2
-                jmp     snd_play
+pin_w3:         ldab    #3              ; (a third open: silent; its
+                bra     pin_w           ; ... chime when we're out)
 pin_go:         ldaa    p_dfl
                 staa    ds_f
                 ldaa    p_door
