@@ -1,5 +1,9 @@
 # fanfare.tun: BUILDING n CLEARED (HI-RISE SPIES): a rising call, a held fifth,
 # the subdominant, the dominant, home; open fifths and octaves, as brass
+# (vol 2: clipped where the voices peak together: nearly as loud as the
+# square sounds, with an edge of urgency)
+vol 2
+solo 1.4         # (one pitch alone: as loud, not clipped to a square)
 G4        110
 C5        110
 E5        110

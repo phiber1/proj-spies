@@ -2,6 +2,9 @@
 # pulsing, that sinks a step and back; then a line over the low D that
 # leans on the tritone (G sharp) before it comes home to the fifth.
 # Open fifths and octaves, mostly: their loops are short (little data)
+# (vol 2: clipped where the voices peak together: nearly as loud as the
+# square sounds, with an edge of urgency)
+vol 2
 D3 A3     500
 -          80
 D3 A3     250
