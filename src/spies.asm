@@ -7524,7 +7524,9 @@ im_f1:          ldaa    frame_count     ; (its frame count: from 0 again)
                 ldaa    #15             ; (a moment's silence)
                 jsr     in_pause
                 ldaa    #4              ; the helicopter heard, far off,
-                staa    in_chop         ; ... then nearer
+                staa    in_chop         ; ... then nearer (a chop every 3
+                                        ; ... updates at most: any closer
+                                        ; ... and it blurs into a hiss)
                 staa    in_cc
                 ldaa    #20
                 jsr     in_pause
@@ -7532,8 +7534,6 @@ im_f1:          ldaa    frame_count     ; (its frame count: from 0 again)
                 staa    in_chop
                 ldaa    #25
                 jsr     in_pause
-                ldaa    #2
-                staa    in_chop
                 ldaa    #-30            ; seen: coming down (slower near
                 staa    in_y            ; ... the end)
                 ldaa    #1
