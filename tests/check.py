@@ -174,7 +174,7 @@ def nofoes():
 def foe1():
     """keys: an enemy on floor 1 (its left stretch), walking right at us (the
     random placement shifts with code timing: not left to it)"""
-    rec = '006C1F0100' + '1A2E32' + '00' * 8
+    rec = f'{HB_TOP + FLOOR_H + const("SPY_ROW"):04X}1F0100' + '1A2E32' + '00' * 8
     return [f'until:{at("lp_end")}', f'poke:{SYM["spies"] + 2*16:04X},{rec}']
 def stick(script, k): return [f'mpjoy:0,{script[k]:02X}'] if k in script else []
 

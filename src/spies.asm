@@ -433,9 +433,10 @@ PROF            macro   n
 start:          sei
                 lds     #STACK_TOP
                 jsr     gfx_init
-                clr     hi              ; (the best: SPIES.HI's, if it's
-                clr     hi+1            ; ... there; else none yet)
-                clr     hi+2
+                clra                    ; (the best: SPIES.HI's, if it's
+                clrb                    ; ... there; else none yet)
+                std     hi
+                staa    hi+2
                 jsr     go_ld
                 bcs     st_f0
                 jsr     OVL3_HI
@@ -4263,6 +4264,36 @@ go_ld:          ldd     #s_go
                 bra     file_ld
 s_go:           fcc     "SPIESOVR"
 s_art:          fcc     "SPIESART"
+; intro: the helicopter brings us (SPIESINT.BIN, over the enemies' art;
+; SPIESEND.BIN in the gutter for its music player; either not there: no
+; intro, we start in the center car); then the enemies' art back (if the
+; intro or the fanfare was over it), the gutter's contents made anew
+intro:          ldd     #s_ovl
+                bsr     file_ld
+                ldd     #s_int
+                bcc     in_f0
+                incb                    ; (no SPIESEND, no player: a name
+in_f0:          bsr     art_run         ; ... not on the card, "PIESINTS")
+                jsr     van_mk
+                jmp     us_mirror
+; art_run: D = a file's name: loaded over the enemies' art, run (from its
+; start); art_back: the art back if it's gone (from the SD card); the
+; updates' timing from now (the sine player restarts the frame count)
+art_run:        bsr     file_ld
+                bcs     art_back
+                ldaa    #1
+                staa    art_gone
+                jsr     LOW_USED
+art_back:       tst     art_gone
+                beq     ab_f1
+                ldd     #s_art
+                bsr     file_ld
+                clr     art_gone
+ab_f1:          ldaa    frame_count
+                staa    nextt
+                rts
+s_int:          fcc     "SPIESINT"
+s_sad:          fcc     "SPIESSAD"
 
 s_door:         fcb     4, SND_NOISE
                 fdb     3600, 0
@@ -4323,29 +4354,6 @@ nb_b2:          staa    0,x
                 jmp     intro           ; (the intro, then the art and the
                                         ; ... gutter made anew)
 
-; intro: the helicopter brings us (SPIESINT.BIN, over the enemies' art;
-; SPIESEND.BIN in the gutter for its music player; either not there: no
-; intro, we start in the center car); then the enemies' art back (if the
-; intro or the fanfare was over it), the gutter's contents made anew
-intro:          ldd     #s_ovl
-                jsr     file_ld
-                bcs     in_r
-                ldd     #s_int
-                jsr     file_ld
-                bcs     in_r
-                ldaa    #1
-                staa    art_gone
-                jsr     LOW_USED
-in_r:           tst     art_gone
-                beq     in_f1
-                ldd     #s_art
-                jsr     file_ld
-                clr     art_gone
-in_f1:          ldaa    frame_count     ; (the updates' timing: from now)
-                staa    nextt
-                jsr     van_mk
-                jmp     us_mirror
-s_int:          fcc     "SPIESINT"
 
 ; van_draw: the van, in the garage, in view (the way down open): drawn
 ; anew after a scroll, a move, or the first time; the column it leaves
@@ -4944,6 +4952,8 @@ p_regen:        tst     lives           ; (none in reserve: the game's over)
                 jmp     g_over
 prg_l1:         dec     lives
                 inc     st_d
+                ldd     #s_sad          ; (the motif, in sine: SPIESSAD's
+                jsr     art_run         ; ... first)
                 tst     p_dic           ; (a car we died in: it goes on,
                 beq     prg_f1          ; ... empty)
                 clr     p_dic
@@ -7299,7 +7309,16 @@ ov_over:        jsr     hi_new          ; (a new best: saved)
                 ldx     #TXT_AT(BAR+66,11)
                 ldd     #s_over
                 jsr     txt_str2
-                ldx     #s_gover
+                ldd     #s_sad          ; (its tune in sine: SPIESSAD's
+                jsr     file_ld         ; ... second, over the enemies'
+                bcs     ov_sq           ; ... art: new_bld puts it back)
+                ldaa    #1
+                staa    art_gone
+                jsr     LOW_USED+6
+                ldaa    frame_count
+                staa    nextt
+                rts
+ov_sq:          ldx     #s_gover        ; (not there: a sad sound)
                 ldaa    #9
                 jmp     snd_play
 s_gover:        fcb     8, SND_TONE

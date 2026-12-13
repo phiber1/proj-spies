@@ -11,11 +11,12 @@ interface, on an NTSC TV (artifact colors). You can also use the
 `--mcx32sd --8k`.
 
 Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESOVR.BIN`,
-`SPIESINT.BIN`, `SPIESMUS.BIN` and `SPIESART.BIN` on the SD card, then
-`LOADM"SPIES"` and `EXEC`. The game loads the others itself: a
-building's start (its red doors placed), the helicopter's arrival, its
-end, the game over and the high score, the fanfare (two-voice sine
-music), and the enemies' art again after them.
+`SPIESINT.BIN`, `SPIESSAD.BIN`, `SPIESMUS.BIN` and `SPIESART.BIN` on the
+SD card, then `LOADM"SPIES"` and `EXEC`. The game loads the others
+itself: a building's start (its red doors placed), the helicopter's
+arrival, its end, the game over and the high score, the music of a life
+lost and of the fanfare (two-voice sine music), and the enemies' art
+again after them.
 The high score is kept in `SPIES.HI` on the card.
 
 ## So far
@@ -65,11 +66,13 @@ walking, ducking, jumping and shooting; and you.
   out of a blue door there.
 
 Shot, touched by an enemy, scrunched or fallen, you're dead: a jingle,
-you double over and slump, a moment; then the screen's drawn anew with the
+you double over and slump, a moment, and a short phrase of the intro's
+music (two sine voices); then the screen's drawn anew with the
 enemies placed anew, and you're back on the nearest floor (a fall: the
 floor you fell from), beside the middle of the building on your side, and no enemy
 comes out on that floor for a few seconds. You start with two lives in
-reserve; with none left, the game's over.
+reserve; with none left, the game's over (GAME OVER, to its own sine
+tune).
 
 **Score:** 100 an enemy, 500 a red door, and a bonus for each building
 cleared (1,000 times its number, 10,000 at most). A life more at 10,000

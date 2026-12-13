@@ -28,6 +28,8 @@ def main():
     if what == 'inc':
         print(f'MUS_BASE        equ     ${lo:04X}')
         print(f'MUS_END         equ     ${hi:04X}')
+        for name in ('snd_stop', 'frame_init'):     # (for a sine player of its own)
+            print(f'{name:16s}equ     ${s[name]:04X}')
     else:
         print(f'{lo:04X}-{hi:04X}')
 

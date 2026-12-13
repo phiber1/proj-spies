@@ -27,7 +27,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin build/spiesint.bin
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin build/spiesint.bin build/spiessad.bin
 all: $(GAMEFILES)
 
 build:
@@ -77,6 +77,15 @@ build/spiesmus.p: build/spiesmus.s
 	cd build && asl -q -L -U spiesmus.s
 build/spiesmus.bin: build/spiesmus.p build/mus_syms.inc tools/split.py
 	python3 tools/split.py $< $@ 0 `python3 tools/syms.py build/spies.lst range`
+# a life lost: the respawn's motif, GAME OVER's tune (and a sine player)
+build/respawn_tun.inc: tunes/respawn.tun tunes/over.tun tools/tunejoin.py $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
+	python3 tools/tunejoin.py build/sdopt $(ENGINE)/tools/sdmusic.py tunes/respawn.tun tunes/over.tun > $@
+build/spiessad.s: src/sad.asm build/respawn_tun.inc build/mus_syms.inc $(ENGINE)/engine/sdmusic.asm
+	$(CC) $(CPPFLAGS) $< -o $@
+build/spiessad.p: build/spiessad.s
+	cd build && asl -q -L -U spiessad.s
+build/spiessad.bin: build/spiessad.p build/mus_syms.inc tools/split.py
+	python3 tools/split.py $< $@ 0 `python3 tools/syms.py build/spies.lst range`
 build/spiesart.bin: build/spies.p build/mus_syms.inc tools/split.py
 	python3 tools/split.py --partial $< $@ 0 `python3 tools/syms.py build/spies.lst range`
 
@@ -90,6 +99,7 @@ run: $(GAMEFILES)
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
 	cp build/spiesint.bin $(SD)/SPIESINT.BIN
+	cp build/spiessad.bin $(SD)/SPIESSAD.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
 
 check: $(GAMEFILES)
@@ -99,7 +109,7 @@ check: $(GAMEFILES)
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
-	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN
+	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN $(SD)/SPIESSAD.BIN
 	nice -n 19 python3 tests/check.py
 
 clean:
