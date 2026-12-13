@@ -67,6 +67,8 @@ OVL3_ORG        equ     $C000           ; GAME OVER and the best score
 OVL3_HI         equ     OVL2_BASE       ; ... (SPIESOVR.BIN): assembled out
 OVL3_STEP       equ     OVL2_BASE+3     ; ... of the way, run where
 OVL3_OVER       equ     OVL2_BASE+6     ; ... SPIESBEG does (see go_ld)
+GUT_ORG         equ     $D400           ; the start (run once, in the gutter):
+GUT_RUN         equ     OVL_BASE        ; ... assembled out of the way
 INT_ORG         equ     $C200           ; the intro (SPIESINT.BIN): assembled
                                         ; ... here, run over the enemies' art
                                         ; ... (from LOW_USED: see intro)
@@ -430,68 +432,7 @@ PROF            macro   n
                 endm
 
                 org     CODE
-start:          sei
-                lds     #STACK_TOP
-                jsr     gfx_init
-                clra                    ; (the best: SPIES.HI's, if it's
-                clrb                    ; ... there; else none yet)
-                std     hi
-                staa    hi+2
-                jsr     go_ld
-                bcs     st_f0
-                jsr     OVL3_HI
-st_f0:          ldaa    #1              ; nothing drawn yet
-                staa    first
-                ldd     FRC             ; (a new game's secrets: from the
-                oraa    #1              ; ... time, never 0)
-                std     seed
-                ldaa    #1
-                staa    lvl
-                jsr     set_level
-                jsr     secrets
-                ldaa    #1
-                staa    spf
-                staa    si_top          ; (the game's start: none on the top
-                staa    top_pend        ; ... floor, where we begin; its
-                jsr     spies_init      ; ... chance comes when it's out of
-                clr     si_top          ; ... view)
-                ldd     #MAX_PLAY       ; (the garage shut, out of view)
-                std     max_top
-                clr     g_open
-                clr     sc_ph
-                ldaa    #VAN_X0         ; (the van waiting)
-                staa    van_x
-                clr     van_ok
-                clra                    ; (the updates' count from 0: the
-                staa    tick            ; ... cars' waits the same every time)
-                staa    art_gone        ; (the enemies' art: as loaded)
-                jsr     new_game0       ; (the score, the lives)
-                ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
-                staa    txt_col         ; ... bar_show's numbers)
-                ldx     #TXT_AT(2,1)
-                ldd     #s_labels
-                jsr     txt_str
-                ldd     #VT0
-                std     vt
-                std     vt_to
-                ldx     #car_init       ; (the cars' records)
-                stx     c_src
-                ldx     #cars
-                stx     c_dst
-ci_b1:          ldx     c_src
-                ldaa    0,x
-                inx
-                stx     c_src
-                ldx     c_dst
-                staa    0,x
-                inx
-                stx     c_dst
-                cpx     #cars+NCAR*CREC
-                bne     ci_b1
-                jsr     player_init     ; (after the cars: our car's record)
-                ldaa    #4
-                staa    spd
-                jsr     intro           ; (then the van, our poses facing
+start2:         jsr     intro           ; (then the van, our poses facing
                                         ; ... left: made)
                 jsr     redraw
                 jsr     cars_draw
@@ -6726,8 +6667,6 @@ i               set     i-2
                 cli
                 rts
 
-s_labels:       fcc     "SCORE   HI-SCORE   BLDG  LIVES"
-                fcb     0
 
 #include "gfx.asm"
 #include "frame.asm"
@@ -8085,6 +8024,86 @@ in_w:           fcb     0
                 rept    art_end-hb_rows
                 fcb     0
                 endm
+                dephase
+
+; ------------------------------------------------------------ the start
+; start: the program's start, run once: loaded with it into the screen's
+; gutter (GUT_RUN, free till the intro loads SPIESEND there; assembled at
+; GUT_ORG out of the overlay's way: split.py writes it to load at
+; GUT_RUN), then start2 (in the main segment) goes on
+                org     GUT_ORG
+                phase   GUT_RUN
+start:          sei
+                lds     #STACK_TOP
+                jsr     gfx_init
+                clra                    ; (the best: SPIES.HI's, if it's
+                clrb                    ; ... there; else none yet)
+                std     hi
+                staa    hi+2
+                jsr     go_ld
+                bcs     st_f0
+                jsr     OVL3_HI
+st_f0:          ldaa    #1              ; nothing drawn yet
+                staa    first
+                ldd     FRC             ; (a new game's secrets: from the
+                oraa    #1              ; ... time, never 0)
+                std     seed
+                ldaa    #1
+                staa    lvl
+                jsr     set_level
+                ldd     #s_beg          ; (the red doors: as secrets does,
+                jsr     file_ld         ; ... but our poses facing left not
+                bcs     st_f1           ; ... made yet: they'd be made here,
+                jsr     place_secrets   ; ... over this code; the intro
+st_f1:                                  ; ... makes them)
+                ldaa    #1
+                staa    spf
+                staa    si_top          ; (the game's start: none on the top
+                staa    top_pend        ; ... floor, where we begin; its
+                jsr     spies_init      ; ... chance comes when it's out of
+                clr     si_top          ; ... view)
+                ldd     #MAX_PLAY       ; (the garage shut, out of view)
+                std     max_top
+                clr     g_open
+                clr     sc_ph
+                ldaa    #VAN_X0         ; (the van waiting)
+                staa    van_x
+                clr     van_ok
+                clra                    ; (the updates' count from 0: the
+                staa    tick            ; ... cars' waits the same every time)
+                staa    art_gone        ; (the enemies' art: as loaded)
+                jsr     new_game0       ; (the score, the lives)
+                ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
+                staa    txt_col         ; ... bar_show's numbers)
+                ldx     #TXT_AT(2,1)
+                ldd     #s_labels
+                jsr     txt_str
+                ldd     #VT0
+                std     vt
+                std     vt_to
+                ldx     #car_init       ; (the cars' records)
+                stx     c_src
+                ldx     #cars
+                stx     c_dst
+ci_b1:          ldx     c_src
+                ldaa    0,x
+                inx
+                stx     c_src
+                ldx     c_dst
+                staa    0,x
+                inx
+                stx     c_dst
+                cpx     #cars+NCAR*CREC
+                bne     ci_b1
+                jsr     player_init     ; (after the cars: our car's record)
+                ldaa    #4
+                staa    spd
+                jmp     start2
+s_labels:       fcc     "SCORE   HI-SCORE   BLDG  LIVES"
+                fcb     0
+                if      *>OVL_BASE+$300
+                error   "the start's past the gutter's free part"
+                endif
                 dephase
                 if      (CPV_L<>SIDE_L_B)||(CPV_C<>SHAFT_B)||(CPV_R<>SIDE_R_B)
                 error   "CPV_L, CPV_C, CPV_R: not the building's shafts"
