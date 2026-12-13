@@ -7608,9 +7608,9 @@ ia_f1:          jsr     in_wait
                 staa    in_chop
                 ldaa    #15
                 jsr     in_pause
-                ldaa    #4
+                ldaa    #4              ; (far off: 3.5 s)
                 staa    in_chop
-                ldaa    #15
+                ldaa    #105
                 jsr     in_pause
                 clr     in_chop
                 ldaa    #20             ; silence

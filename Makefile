@@ -99,7 +99,7 @@ check: $(GAMEFILES)
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
-	rm -f $(SD)/SPIES.HI
+	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN
 	nice -n 19 python3 tests/check.py
 
 clean:
