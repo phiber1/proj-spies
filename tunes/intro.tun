@@ -5,6 +5,9 @@
 # (vol 1.6: Mark: at 2 the clipping hurt its harmony; 1.6 still near
 # the square sounds; the high pairs at 1.15, just under clipping: their
 # clipping showed most)
+# (bar 4: four chords, short-long, short-long; its G sharp 265 and A 485
+# for 250 and 500: the tritone's loop fits that pair in a quarter of the
+# data, the beat the same)
 vol 1.6
 D3 A3     500
 -          80
@@ -21,8 +24,8 @@ D3 A3    1000
 D3 D4     250
 vol 1.15
 D3 A4     500
-D3 GS4    400
-D3 A4     600
+D3 GS4    265
+D3 A4     485
 D3 GS4    250
 D3 A4     250
 C3 G4     600
