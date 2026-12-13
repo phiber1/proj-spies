@@ -11,13 +11,21 @@ interface, on an NTSC TV (artifact colors). You can also use the
 `--mcx32sd --8k`.
 
 Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESOVR.BIN`,
-`SPIESMUS.BIN` and `SPIESART.BIN` on the SD card, then `LOADM"SPIES"`
-and `EXEC`. The game loads the others itself: a building's start (its
-red doors placed), its end, the game over and the high score, the
-fanfare (two-voice sine music), and the enemies' art again after it.
+`SPIESINT.BIN`, `SPIESMUS.BIN` and `SPIESART.BIN` on the SD card, then
+`LOADM"SPIES"` and `EXEC`. The game loads the others itself: a
+building's start (its red doors placed), the helicopter's arrival, its
+end, the game over and the high score, the fanfare (two-voice sine
+music), and the enemies' art again after them.
 The high score is kept in `SPIES.HI` on the card.
 
 ## So far
+
+**Arrival:** each building begins at night above its roof, to music in
+two sine voices. A helicopter is heard, then comes down out of the dark
+and hovers; its line drops, and your spy climbs down to the roof. The
+helicopter leaves; the spy walks to the hatch in the roof and drops
+through it into the top floor's hall, and the view comes down to the
+building. SPACE skips straight to the start.
 
 The building, three floors in view at a time, scrolling smoothly to the
 next three as you ride; the elevators (one in the middle, from the top

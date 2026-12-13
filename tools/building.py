@@ -374,6 +374,7 @@ def main():
     print(f"HB_NPAT         equ     {len(pats)}")
     print(f"HB_FLOOR_H      equ     {FLOOR_H}")
     print(f"HB_TOP          equ     {SKY + ROOF}  ; (the top floor's first row)")
+    print(f"HATCH_X         equ     {HATCH_L}  ; (the roof's hatch: its left pixel)")
     print(f"HB_STREET       equ     {SKY + ROOF + NFLOORS * FLOOR_H}  ; (the street's first row, under the ground floor)")
     print(f"ST_ROWS         equ     {ST_ROWS}  ; (its rows)")
     print(f"PAT_ST_SHUT     equ     {index[pack(line(NFLOORS - 1, 'street'))]}  ; (its pattern: the way down shut,")
@@ -477,6 +478,64 @@ def main():
     print("                fdb     $FFFF")
 
 
+# the intro (SPIESINT.BIN): the helicopter (48 pixels across, nose right;
+# two rotor frames: the blade long, then short, the tail rotor turning),
+# our spy hanging on its line and walking left on the roof, the moon
+HELI = [
+    "....WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW..",
+    "........................WW......................",
+    ".......................WWWW.....................",
+    "W..................BBBBBBBBBBBB.................",
+    "W................BBBBBBBBBBBBBBBB...............",
+    "W...............BBBBBBBBBBBBBBOOOOB.............",
+    "WB..............BBBBBBBBBBBBBBOOOOOB............",
+    "WBBBBBBBBBBBBBBBBBBBBBBBBBBBBBOOOOOOB...........",
+    "WB..............BBBBBBBBBBBBBBBBBBBBBB..........",
+    "W................BBBBBBBBBBBBBBBBBBBBB..........",
+    "...................BBBBBBBBBBBBBBBBBB...........",
+    "......................W........W................",
+    "................WWWWWWWWWWWWWWWWWWWWWWW.........",
+    "......................................W.........",
+]
+HELI_B0 = "................WWWWWWWWWWWWWWWWWW.............."      # (the short blade)
+HELI_BT = [".", ".", "W", "WW", "WW", "W", "."]   # (rows 3-9's first pixels: the tail rotor)
+HANG = ["...WW...", "..BWWB..", ".B.WW.B.", ".BWWWWB.", ".BWWWWB.", ".BWWWWB.", ".B.WW.B.", ".BBBBBB.",
+        ".BBBBBB.", ".BBBBBB.", ".BBBBBB.", ".BB..BB.", ".BB..BB.", ".BB..BB.", ".OO..OO.", "OOO..OOO"]
+MOON = ["..WWW...", ".WWW....", "WWW.....", "WWW.....", "WWW.....", ".WWW....", "..WWW..."]
+CODE = {".": K, "K": K, "B": B, "O": O, "W": W}
+
+
+def bytes_of(row, shift=0, width=None):
+    """a row of pixels as bytes (shifted right by pixels; width in bytes)"""
+    px = [K] * shift + [CODE[c] for c in row]
+    n = width or (len(px) + 3) // 4
+    px += [K] * (4 * n - len(px))
+    return [sum(px[b * 4 + k] << (2 * (3 - k)) for k in range(4)) for b in range(n)]
+
+
+def intro():
+    """the intro's art (build/intro_art.inc)"""
+    def out(label, rows, comment):
+        print(f"{label + ':':33s}; {comment}")
+        for r in rows:
+            print("                fcb     " + ",".join(f"${v:02X}" for v in r))
+    print("; intro_art.inc: made by tools/building.py intro (the intro's art)")
+    assert all(len(r) == 48 for r in HELI + [HELI_B0])
+    b = [bytes_of((t + HELI[3 + i][len(t):])[:4]) for i, t in enumerate(HELI_BT)]
+    out("int_heli", [bytes_of(r) for r in HELI], f"the helicopter: {len(HELI)} rows of 12 bytes (each two lines)")
+    out("int_heli_b0", [bytes_of(HELI_B0)], "its other frame: the blade short,")
+    out("int_heli_bt", [[v[0] for v in b]], "... the tail rotor (rows 3-9's first bytes)")
+    out("int_hang", [bytes_of(r) for r in HANG], "our spy on the line: 16 rows of 2 bytes (x 60)")
+    walk = []
+    for pose in ("walk1l", "walk2l"):
+        for sh in (0, 2):
+            walk += [bytes_of(r, sh, 3) for r in US[pose]]
+    out("int_walk", walk, "walking left: 2 poses, shifts 0 and 2: 16 rows of 3 bytes each")
+    out("int_moon", [bytes_of(r) for r in MOON], f"the moon: {len(MOON)} rows of 2 bytes")
+    print(f"INT_HELI_H      equ     {len(HELI)}")
+    print(f"INT_MOON_H      equ     {len(MOON)}")
+
+
 if __name__ == "__main__":
     import sys
-    art() if sys.argv[1:] == ["art"] else main()
+    {"art": art, "intro": intro}.get(sys.argv[1] if sys.argv[1:] else "", main)()

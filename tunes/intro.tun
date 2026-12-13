@@ -1,0 +1,23 @@
+# intro.tun: night over the building (HI-RISE SPIES): a low open fifth,
+# pulsing, that sinks a step and back; then a line over the low D that
+# leans on the tritone (G sharp) before it comes home to the fifth.
+# Open fifths and octaves, mostly: their loops are short (little data)
+D3 A3     500
+-          80
+D3 A3     250
+C3 C4     700
+D3 A3     500
+-          80
+D3 A3     250
+C3 G4     700
+D3 A3    1000
+-         150
+D3 D4     250
+D3 A4     500
+D3 GS4    400
+D3 A4     600
+D3 GS4    250
+D3 A4     250
+C3 G4     600
+C3 C4     500
+D3 A3    1500

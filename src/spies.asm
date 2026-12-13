@@ -67,6 +67,9 @@ OVL3_ORG        equ     $C000           ; GAME OVER and the best score
 OVL3_HI         equ     OVL2_BASE       ; ... (SPIESOVR.BIN): assembled out
 OVL3_STEP       equ     OVL2_BASE+3     ; ... of the way, run where
 OVL3_OVER       equ     OVL2_BASE+6     ; ... SPIESBEG does (see go_ld)
+INT_ORG         equ     $C200           ; the intro (SPIESINT.BIN): assembled
+                                        ; ... here, run over the enemies' art
+                                        ; ... (from LOW_USED: see intro)
 HI_SIZE         equ     6               ; SPIES.HI: its bytes, the SD file
 HI_FILE         equ     1               ; ... number it's opened as
 VIEW            equ     192-BAR         ; the building's lines shown
@@ -458,10 +461,6 @@ st_f0:          ldaa    #1              ; nothing drawn yet
                 ldaa    #VAN_X0         ; (the van waiting)
                 staa    van_x
                 clr     van_ok
-                jsr     van_mk          ; (the van at a shift of 2: made)
-                jsr     us_mirror       ; (our poses facing left: made, after
-                                        ; ... the random placings: their
-                                        ; ... times as before)
                 clra                    ; (the updates' count from 0: the
                 staa    tick            ; ... cars' waits the same every time)
                 staa    art_gone        ; (the enemies' art: as loaded)
@@ -491,6 +490,8 @@ ci_b1:          ldx     c_src
                 jsr     player_init     ; (after the cars: our car's record)
                 ldaa    #4
                 staa    spd
+                jsr     intro           ; (then the van, our poses facing
+                                        ; ... left: made)
                 jsr     redraw
                 jsr     cars_draw
                 jsr     spies_draw
@@ -4319,13 +4320,32 @@ nb_b2:          staa    0,x
                 std     vt_to
                 ldaa    #1
                 staa    first
-                tst     art_gone        ; (the enemies' art back, if the
-                beq     nb_f9           ; ... fanfare was over it)
+                jmp     intro           ; (the intro, then the art and the
+                                        ; ... gutter made anew)
+
+; intro: the helicopter brings us (SPIESINT.BIN, over the enemies' art;
+; SPIESEND.BIN in the gutter for its music player; either not there: no
+; intro, we start in the center car); then the enemies' art back (if the
+; intro or the fanfare was over it), the gutter's contents made anew
+intro:          ldd     #s_ovl
+                jsr     file_ld
+                bcs     in_r
+                ldd     #s_int
+                jsr     file_ld
+                bcs     in_r
+                ldaa    #1
+                staa    art_gone
+                jsr     LOW_USED
+in_r:           tst     art_gone
+                beq     in_f1
                 ldd     #s_art
                 jsr     file_ld
                 clr     art_gone
-nb_f9:          jsr     van_mk          ; (the gutter's made anew: the
-                jmp     us_mirror       ; ... overlay may have been there)
+in_f1:          ldaa    frame_count     ; (the updates' timing: from now)
+                staa    nextt
+                jsr     van_mk
+                jmp     us_mirror
+s_int:          fcc     "SPIESINT"
 
 ; van_draw: the van, in the garage, in view (the way down open): drawn
 ; anew after a scroll, a move, or the first time; the column it leaves
@@ -7409,6 +7429,643 @@ hi_buf:         fcb     0, 0, 0, 0, 0, 0
                 if      *>OVL2_END+1
                 error   "SPIESOVR's past OVL2_END"
                 endif
+                dephase
+
+; ------------------------------------------------------------ SPIESINT
+; SPIESINT.BIN: the intro, the helicopter bringing us to the roof: run
+; over the enemies' art (LOW_USED to art_end: SPIESART.BIN puts it back
+; after), assembled at INT_ORG out of the way; loaded by intro, with
+; SPIESEND in the gutter (its sine music player).  Its last bytes are
+; the building's first rows (hb_rows: those over the art), all 0: sky.
+;
+; The view from row 0: the night sky, the moon, the roof and the top
+; floor at its bottom.  The music, the picture still; the helicopter
+; heard, then seen, coming down slowly, its rotor turning; its line let
+; down; we climb down it to the roof and stand a moment; the line up,
+; the helicopter away up, its sound dying.  Silence: we walk left to the
+; hatch, it opens, we drop through, it shuts.  The view scrolls down to
+; the game's start (us in the top floor's hall, under the hatch; the
+; center car waiting at the top for us); dum, dum, dum-dum.  SPACE (or
+; any key in the music): straight to the start
+INT_ROOF        equ     HB_TOP-8        ; the roof's first line (the view at 0)
+INT_HOVER       equ     25              ; the helicopter's top line, hovering
+INT_ROPE0       equ     INT_HOVER+28    ; its line: from under it to just
+INT_ROPE1       equ     INT_ROOF-8      ; ... over the roof
+INT_STAND       equ     INT_ROOF-32     ; our top line, on the roof
+INT_X0          equ     60              ; our x on the line (byte 15),
+INT_HX          equ     HATCH_X+2       ; ... at the hatch (2 in)
+INT_CLIP        equ     INT_ROOF+14     ; (dropping: seen down to here)
+INT_HB          equ     HATCH_X/4       ; the hatch's first byte (of 3)
+INT_HC          equ     10              ; the helicopter's first byte (of 12)
+                org     INT_ORG
+                phase   LOW_USED
+int_go:         sts     in_sp
+                ldaa    frame_count
+                staa    in_next
+                ldaa    #1              ; (SPACE held now: no skip till it's
+                staa    in_prev         ; ... let go)
+                staa    p_mode          ; us: in the top floor's hall, under
+                clr     p_fl            ; ... the hatch, facing right (drawn
+                clr     p_side          ; ... once we've dropped in); the
+                ldaa    #INT_HX         ; ... center car empty, waiting
+                staa    plr+S_X
+                clr     cars+13
+                ldd     #0              ; the view from row 0
+                std     vt
+                std     vt_to
+                ldaa    #1
+                staa    first
+                jsr     redraw
+                jsr     doors_paint
+                jsr     cars_draw
+                clr     scr
+                inc     st_d            ; (the bar's numbers)
+                jsr     bar_show
+                ldx     #int_stars      ; the stars: line, byte, its bits
+is_b1:          stx     in_e
+                ldaa    0,x
+                beq     is_f1
+                jsr     in_addr
+                stx     in_d
+                ldx     in_e
+                ldab    1,x
+                ldaa    2,x
+                ldx     in_d
+                abx
+                staa    0,x
+                ldx     in_e
+                inx
+                inx
+                inx
+                bra     is_b1
+is_f1:          ldx     #int_moon       ; the moon
+                stx     in_s
+                ldaa    #2
+                staa    in_w
+                ldaa    #10
+                staa    in_l
+im_b1:          ldaa    in_l
+                ldab    #25
+                jsr     in_row2
+                inc     in_l
+                inc     in_l
+                ldaa    in_l
+                cmpa    #10+2*INT_MOON_H
+                bne     im_b1
+im_up:          jsr     in_wait         ; (the keys let go first: one down
+                tst     joy             ; ... would stop the music)
+                bne     im_up
+                ldx     #tune_intro     ; the music
+                jsr     sdm_play
+                bcc     im_f1
+                jmp     in_skip
+im_f1:          ldaa    frame_count     ; (its frame count: from 0 again)
+                staa    in_next
+                ldaa    #15             ; (a moment's silence)
+                jsr     in_pause
+                ldaa    #4              ; the helicopter heard, far off,
+                staa    in_chop         ; ... then nearer
+                staa    in_cc
+                ldaa    #20
+                jsr     in_pause
+                ldaa    #3
+                staa    in_chop
+                ldaa    #25
+                jsr     in_pause
+                ldaa    #2
+                staa    in_chop
+                ldaa    #-30            ; seen: coming down (slower near
+                staa    in_y            ; ... the end)
+                ldaa    #1
+                staa    in_hon
+                staa    in_mv
+ih_b1:          inc     in_y
+                jsr     in_wait
+                ldaa    in_y
+                cmpa    #INT_HOVER-12
+                blt     ih_f1
+                jsr     in_wait
+ih_f1:          ldaa    in_y
+                cmpa    #INT_HOVER
+                bne     ih_b1
+                clr     in_mv           ; hovering
+                ldaa    #15
+                jsr     in_pause
+                ldaa    #INT_ROPE0      ; its line let down
+                staa    in_l
+ir_b1:          ldaa    in_l
+                jsr     in_rope
+                inc     in_l
+                ldaa    in_l
+                jsr     in_rope
+                inc     in_l
+                jsr     in_wait
+                ldaa    in_l
+                cmpa    #INT_ROPE1
+                bcs     ir_b1
+                ldaa    #10
+                jsr     in_pause
+                ldaa    #INT_ROPE0      ; us down it, hand over hand
+                staa    in_t
+ic_b1:          jsr     in_hang
+                jsr     in_wait
+                jsr     in_wait
+                inc     in_t
+                ldaa    in_t
+                cmpa    #INT_STAND+1
+                bne     ic_b1
+                ldaa    #INT_X0         ; on the roof, standing (facing
+                staa    in_x            ; ... left): a moment
+                clr     in_pose
+                jsr     in_walk
+                ldaa    #30
+                jsr     in_pause
+                ldaa    #INT_STAND-1    ; the line up
+                staa    in_l
+iu_b1:          ldaa    in_l
+                jsr     in_unrope
+                dec     in_l
+                ldaa    in_l
+                jsr     in_unrope
+                dec     in_l
+                jsr     in_wait
+                ldaa    in_l
+                cmpa    #INT_ROPE0
+                bcc     iu_b1
+                ldaa    #1              ; the helicopter away up
+                staa    in_mv
+ia_b1:          dec     in_y
+                ldaa    in_y
+                cmpa    #INT_HOVER-8
+                bgt     ia_f1
+                dec     in_y
+ia_f1:          jsr     in_wait
+                ldaa    in_y
+                cmpa    #-30
+                bgt     ia_b1
+                clr     in_hon
+                ldaa    #3              ; its sound dying
+                staa    in_chop
+                ldaa    #15
+                jsr     in_pause
+                ldaa    #4
+                staa    in_chop
+                ldaa    #15
+                jsr     in_pause
+                clr     in_chop
+                ldaa    #20             ; silence
+                jsr     in_pause
+iw_b1:          ldaa    in_x            ; us to the hatch: 2 pixels every
+                suba    #2              ; ... other update, a step's pose
+                staa    in_x            ; ... each 4
+                lsra
+                lsra
+                anda    #1
+                staa    in_pose
+                jsr     in_walk
+                jsr     in_wait
+                jsr     in_wait
+                ldaa    in_x
+                cmpa    #INT_HX
+                bne     iw_b1
+                clr     in_pose
+                jsr     in_walk
+                ldaa    #10
+                jsr     in_pause
+                ldx     #s_creak        ; the hatch open: its panel gone, its
+                ldaa    #2              ; ... lid up beside it
+                jsr     snd_play
+                ldaa    #INT_ROOF
+                staa    in_l
+ho_b1:          ldaa    in_l
+                jsr     in_clr3
+                inc     in_l
+                ldaa    in_l
+                cmpa    #INT_ROOF+8
+                bne     ho_b1
+                ldaa    #$0F
+                jsr     in_lid
+                ldaa    #12
+                jsr     in_pause
+                ldaa    #INT_STAND      ; us down through it, falling
+                staa    in_t
+                ldaa    #1
+                staa    in_v
+id_b1:          jsr     in_drop
+                jsr     in_wait
+                ldaa    in_t
+                adda    in_v
+                staa    in_t
+                ldaa    in_v
+                cmpa    #4
+                beq     id_f1
+                inc     in_v
+id_f1:          ldaa    in_t
+                cmpa    #INT_CLIP
+                bcs     id_b1
+                ldaa    #INT_STAND      ; (all of us gone: those lines
+                staa    in_l            ; ... black)
+id_b2:          ldaa    in_l
+                jsr     in_clr3
+                inc     in_l
+                ldaa    in_l
+                cmpa    #INT_CLIP
+                bne     id_b2
+                jsr     player_draw     ; us below, in the hall
+                ldaa    #12
+                jsr     in_pause
+                ldaa    #8              ; the hatch shut (the roof's lines
+                ldab    #INT_ROOF       ; ... anew), its lid down
+                jsr     draw_run
+                clra
+                jsr     in_lid
+                ldx     #s_shut
+                ldaa    #2
+                jsr     snd_play
+                ldaa    #20
+                jsr     in_pause
+                ldd     #VT0            ; the view down to the start
+                std     vt_to
+isc_b1:         jsr     in_wait
+                jsr     view_move
+                jsr     redraw
+                jsr     doors_paint
+                jsr     cars_draw
+                jsr     player_draw
+                clr     scr
+                ldd     vt
+                subd    #VT0
+                bne     isc_b1
+                ldaa    #10
+                jsr     in_pause
+                ldx     #tune_sting     ; dum, dum, dum-dum
+                jmp     sdm_play
+
+; in_skip: SPACE: straight to the start (the screen all anew)
+in_skip:        lds     in_sp
+                jsr     snd_stop
+                ldd     #VT0
+                std     vt
+                std     vt_to
+                ldaa    #1
+                staa    first
+                rts
+
+; in_pause: A = updates: waited
+in_pause:       staa    in_n
+ip_b1:          bsr     in_wait
+                dec     in_n
+                bne     ip_b1
+                rts
+
+; in_wait: an update's wait (2 frames from the last's start; late: from
+; now), the sound's step, the rotor's chop, the helicopter drawn (its
+; rotor turning); SPACE pressed anew: the skip
+in_wait:        ldaa    frame_count
+                suba    in_next
+                bmi     in_wait
+                ldaa    frame_count
+                adda    #2
+                staa    in_next
+                jsr     snd_frame
+                tst     in_chop
+                beq     iwt_f1
+                dec     in_cc
+                bne     iwt_f1
+                ldaa    in_chop
+                staa    in_cc
+                ldx     #s_chop
+                ldaa    #1
+                jsr     snd_play
+iwt_f1:         tst     in_hon
+                beq     iwt_f2
+                ldaa    in_hf
+                eora    #1
+                staa    in_hf
+                bsr     in_heli
+iwt_f2:         jsr     kbd_read
+                ldaa    joy
+                anda    #J_FIRE
+                ldab    in_prev
+                staa    in_prev
+                tsta
+                beq     iwt_r
+                tstb
+                beq     in_skip
+iwt_r:          rts
+
+; in_heli: the helicopter, its top at line in_y (signed), its rotor's
+; frame in_hf; moving (in_mv): a blank row above and below it too
+in_heli:        ldaa    #12
+                staa    in_w
+                ldx     #int_heli
+                stx     in_s
+                clr     in_row
+                ldaa    in_y
+                staa    in_hl
+                tst     in_mv
+                beq     ihd_b1
+                suba    #2
+                bsr     in_blank2
+ihd_b1:         ldaa    in_hl
+                ldab    #INT_HC
+                tst     in_row            ; (the other frame: its blade, row
+                bne     ihd_n           ; ... 0)
+                tst     in_hf
+                beq     ihd_n
+                ldx     #int_heli_b0
+                stx     in_s
+                jsr     in_row2
+                ldx     #int_heli+12
+                stx     in_s
+                bra     ihd_t
+ihd_n:          jsr     in_row2
+ihd_t:          tst     in_hf           ; (and its tail rotor: rows 3-9's
+                beq     ihd_nx          ; ... first bytes)
+                ldab    in_row
+                subb    #3
+                bcs     ihd_nx
+                cmpb    #7
+                bcc     ihd_nx
+                ldx     #int_heli_bt
+                abx
+                ldaa    0,x
+                staa    in_b
+                ldaa    in_hl
+                ldab    #INT_HC
+                jsr     in_put
+                ldaa    in_hl
+                inca
+                ldab    #INT_HC
+                jsr     in_put
+ihd_nx:         inc     in_hl
+                inc     in_hl
+                inc     in_row
+                ldaa    in_row
+                cmpa    #INT_HELI_H
+                bne     ihd_b1
+                tst     in_mv
+                beq     ihd_r
+                ldaa    in_hl
+                bra     in_blank2
+ihd_r:          rts
+; in_blank2: A = a line: it and the next black under the helicopter
+in_blank2:      staa    in_l2
+                ldx     in_s
+                pshx
+                ldx     #int_zero
+                stx     in_s
+                ldab    #INT_HC
+                bsr     in_line
+                ldaa    in_l2
+                inca
+                ldab    #INT_HC
+                bsr     in_line
+                pulx
+                stx     in_s
+                rts
+
+; in_row2: A = a line, B = a byte across, in_s = a row (in_w bytes): on
+; that line and the next; in_s past it
+in_row2:        staa    in_l2
+                stab    in_c2
+                bsr     in_line
+                ldaa    in_l2
+                inca
+                ldab    in_c2
+                bsr     in_line
+                ldd     in_s
+                addb    in_w
+                adca    #0
+                std     in_s
+                rts
+; in_line: A = a line of the view (not in it, 176-255: nothing), B = a
+; byte across, in_s = bytes (in_w of them): copied there
+in_line:        cmpa    #VIEW
+                bcc     iln_r
+                stab    in_c
+                bsr     in_addr
+                ldab    in_c
+                abx
+                ldd     in_s
+                std     in_e
+                ldab    in_w
+iln_b1:         pshx
+                ldx     in_e
+                ldaa    0,x
+                inx
+                stx     in_e
+                pulx
+                staa    0,x
+                inx
+                decb
+                bne     iln_b1
+iln_r:          rts
+; in_put: A = a line (as in_line), B = a byte across: in_b there
+in_put:         cmpa    #VIEW
+                bcc     ipt_r
+                stab    in_c
+                bsr     in_addr
+                ldab    in_c
+                abx
+                ldaa    in_b
+                staa    0,x
+ipt_r:          rts
+; in_addr: A = a line of the view: X = its screen address
+in_addr:        ldab    #ROW_BYTES
+                mul
+                addd    #SCREEN+BAR*ROW_BYTES
+                std     in_a
+                ldx     in_a
+                rts
+; in_rope, in_unrope: A = a line: the helicopter's line on it, or not
+in_rope:        ldab    #$C0
+                stab    in_b
+                ldab    #16
+                bra     in_put
+in_unrope:      clr     in_b
+                ldab    #16
+                bra     in_put
+; in_clr3: A = a line: the hatch's 3 bytes on it black
+in_clr3:        staa    in_l3
+                clr     in_b
+                ldab    #INT_HB
+                bsr     in_put
+                ldaa    in_l3
+                ldab    #INT_HB+1
+                bsr     in_put
+                ldaa    in_l3
+                ldab    #INT_HB+2
+                bra     in_put
+; in_lid: A = the lid's byte (0: gone): the lines above the hatch's left
+in_lid:         staa    in_b
+                ldaa    #INT_ROOF-12
+                staa    in_l3
+il_b1:          ldaa    in_l3
+                ldab    #INT_HB-1
+                bsr     in_put
+                inc     in_l3
+                ldaa    in_l3
+                cmpa    #INT_ROOF
+                bne     il_b1
+                rts
+; in_hang: us on the line, our top at in_t (the line above us: the line)
+in_hang:        clr     in_b
+                ldaa    in_t
+                deca
+                ldab    #15
+                bsr     in_put
+                ldaa    in_t
+                deca
+                bsr     in_rope
+                ldx     #int_hang
+                stx     in_s
+                ldaa    #2
+                staa    in_w
+                ldaa    in_t
+                staa    in_l
+ihg_b1:         ldaa    in_l
+                ldab    #15
+                jsr     in_row2
+                inc     in_l
+                inc     in_l
+                ldaa    in_l
+                suba    in_t
+                cmpa    #32
+                bne     ihg_b1
+                rts
+; in_walk: us on the roof, walking left: pose in_pose (0-1) at in_x
+; (even); the byte to our right black (where we were)
+in_walk:        ldaa    in_x
+                anda    #3
+                lsra
+                adda    in_pose
+                adda    in_pose
+                ldab    #48
+                mul
+                addd    #int_walk
+                std     in_s
+                ldaa    #3
+                staa    in_w
+                ldaa    in_x
+                lsra
+                lsra
+                staa    in_col
+                ldaa    #INT_STAND
+                staa    in_l
+iwk_b1:         clr     in_b
+                ldaa    in_l
+                ldab    in_col
+                addb    #3
+                jsr     in_put
+                ldaa    in_l
+                inca
+                ldab    in_col
+                addb    #3
+                jsr     in_put
+                ldaa    in_l
+                ldab    in_col
+                jsr     in_row2
+                inc     in_l
+                inc     in_l
+                ldaa    in_l
+                cmpa    #INT_STAND+32
+                bne     iwk_b1
+                rts
+; in_drop: us dropping through the hatch, our top at in_t (seen above
+; INT_CLIP only); the lines we left (4 at most) black
+in_drop:        ldaa    in_t
+                suba    #4
+                staa    in_l
+idr_b0:         ldaa    in_l
+                cmpa    in_t
+                beq     idr_f0
+                jsr     in_clr3
+                inc     in_l
+                bra     idr_b0
+idr_f0:         ldx     #int_walk+48    ; (standing: pose 0, shift 2)
+                stx     in_s
+                ldaa    #3
+                staa    in_w
+                ldaa    in_t
+                staa    in_l
+idr_b1:         ldaa    in_l
+                cmpa    #INT_CLIP
+                bcc     idr_r
+                ldab    #INT_HB
+                jsr     in_line
+                inc     in_l
+                ldaa    in_l
+                cmpa    #INT_CLIP
+                bcc     idr_r
+                ldab    #INT_HB
+                jsr     in_line
+                inc     in_l
+                ldd     in_s
+                addd    #3
+                std     in_s
+                ldaa    in_l
+                suba    in_t
+                cmpa    #32
+                bne     idr_b1
+idr_r:          rts
+
+s_chop:         fcb     1, SND_NOISE    ; (the rotor: a chop)
+                fdb     1000, 0
+                fcb     0
+int_stars:      fcb     6, 2, $30       ; (line, byte, its bits: none where
+                fcb     20, 6, $03      ; ... the helicopter, its line or we
+                fcb     35, 1, $0C      ; ... go)
+                fcb     50, 8, $C0
+                fcb     66, 4, $10
+                fcb     78, 12, $04
+                fcb     90, 26, $30
+                fcb     12, 23, $0C
+                fcb     30, 29, $C0
+                fcb     47, 24, $01
+                fcb     60, 30, $0C
+                fcb     72, 21, $40
+                fcb     100, 28, $C0
+                fcb     95, 3, $C0
+                fcb     0
+int_zero:       fcb     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+#include "intro_art.inc"
+#include "intro_tun.inc"                ; (and the sting: their notes shared)
+in_sp:          fdb     0               ; (its variables: here)
+in_s:           fdb     0
+in_e:           fdb     0
+in_d:           fdb     0
+in_a:           fdb     0
+in_next:        fcb     0
+in_prev:        fcb     0
+in_chop:        fcb     0
+in_cc:          fcb     0
+in_hon:         fcb     0
+in_mv:          fcb     0
+in_hf:          fcb     0
+in_y:           fcb     0
+in_hl:          fcb     0
+in_row:         fcb     0
+in_l:           fcb     0
+in_l2:          fcb     0
+in_l3:          fcb     0
+in_c:           fcb     0
+in_c2:          fcb     0
+in_t:           fcb     0
+in_x:           fcb     0
+in_pose:        fcb     0
+in_col:         fcb     0
+in_v:           fcb     0
+in_n:           fcb     0
+in_b:           fcb     0
+in_w:           fcb     0
+                if      *>hb_rows
+                error   "SPIESINT's past the art it borrows"
+                endif
+                rmb     hb_rows-*       ; (the building's first rows: sky)
+                rept    art_end-hb_rows
+                fcb     0
+                endm
                 dephase
                 if      (CPV_L<>SIDE_L_B)||(CPV_C<>SHAFT_B)||(CPV_R<>SIDE_R_B)
                 error   "CPV_L, CPV_C, CPV_R: not the building's shafts"

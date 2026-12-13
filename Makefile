@@ -27,7 +27,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin build/spiesint.bin
 all: $(GAMEFILES)
 
 build:
@@ -40,6 +40,9 @@ build/spies_bld.inc: tools/building.py | build
 build/spies_art.inc: tools/building.py | build
 	python3 tools/building.py art > $@
 
+build/intro_art.inc: tools/building.py | build
+	python3 tools/building.py intro > $@
+
 # cpp handles #include/#define, then ASL assembles and tools/split.py
 # makes the DECB binaries, every byte checked to lie in their segments
 # (build/flags-DEBUG: a build with other flags assembles again)
@@ -47,20 +50,23 @@ FLAGS := build/flags-$(DEBUG)
 $(FLAGS): | build
 	rm -f build/flags-*
 	touch $@
-build/spies.s: src/spies.asm $(wildcard src/*.inc) build/spies_bld.inc build/spies_art.inc $(ENGSRC) $(FLAGS) | build
+build/spies.s: src/spies.asm $(wildcard src/*.inc) build/spies_bld.inc build/spies_art.inc build/intro_art.inc build/intro_tun.inc $(ENGSRC) $(FLAGS) | build
 	$(CC) $(CPPFLAGS) $(CPPDEFS) $< -o $@
 build/spies.p: build/spies.s
 	cd build && asl -q -L -U spies.s
 # one assembly, two files: the game (its segments) and the overlay (in
 # the screen's gutter), every byte in one or the other
-build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesovr.bin &: build/spies.p tools/split.py
-	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL) -- build/spiesbeg.bin AE00 AE00-AFFF -- build/spiesovr.bin AE00 C000-C1FF@AE00
+build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesovr.bin build/spiesint.bin &: build/spies.p tools/split.py tools/syms.py
+	python3 tools/split.py $< build/spies.bin $(LOAD) $(SEGMENTS) -- build/spiesend.bin 5800 $(OVL) -- build/spiesbeg.bin AE00 AE00-AFFF -- build/spiesovr.bin AE00 C000-C1FF@AE00 -- build/spiesint.bin 0 `python3 tools/syms.py build/spies.lst intro`
 
 # the fanfare: sine music (the engine's sdmusic.asm and tools), its data
 # assembled over the enemies' art (spy_art to hb_rows, read from the
 # listing by tools/syms.py); the art itself again, for after it
 build/sdopt: $(ENGINE)/tools/sdopt.c | build
 	$(CC) $(CFLAGS) -D_DEFAULT_SOURCE -o $@ $< -lm
+# the intro's music and its sting: one data, their notes shared
+build/intro_tun.inc: tunes/intro.tun tunes/sting.tun tools/tunejoin.py $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
+	python3 tools/tunejoin.py build/sdopt $(ENGINE)/tools/sdmusic.py tunes/intro.tun tunes/sting.tun > $@
 build/%_tun.inc: tunes/%.tun $(ENGINE)/tools/sdmusic.py $(ENGINE)/engine/sdmusic.asm build/sdopt
 	python3 $(ENGINE)/tools/sdmusic.py build/sdopt $< tune_$* > $@
 build/mus_syms.inc: build/spies.p tools/syms.py
@@ -83,6 +89,7 @@ run: $(GAMEFILES)
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
+	cp build/spiesint.bin $(SD)/SPIESINT.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
 
 check: $(GAMEFILES)
