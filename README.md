@@ -74,6 +74,11 @@ comes out on that floor for a few seconds. You start with two lives in
 reserve; with none left, the game's over (GAME OVER, to its own sine
 tune).
 
+**Sound:** square-wave effects; a plucked bass line under the play
+(the effects take over from it, and it comes back on the beat; **M**
+turns it off and on); sine music in two voices at the still moments
+(the arrival, a building cleared, a life lost, GAME OVER).
+
 **Score:** 100 an enemy, 500 a red door, and a bonus for each building
 cleared (1,000 times its number, 10,000 at most). A life more at 10,000
 points, then every 5,000. The bar at the top shows the score, the

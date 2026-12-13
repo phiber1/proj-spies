@@ -20,7 +20,7 @@ CC      ?= cc
 CFLAGS  ?= -O2 -Wall -Wextra -std=c11
 
 LOAD     := 5800
-SEGMENTS := 0400-1FFF 6000-ADFF D400-D6FF@5800
+SEGMENTS := 0400-1FFF 5C00-5EFF 6000-ADFF D400-D6FF@5800
 OVL      := 5800-5BFF
 CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
             -DDEBUG=$(DEBUG)

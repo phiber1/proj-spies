@@ -54,6 +54,7 @@
 ;   make run
 
 #define GFX_MODE GFX_ARTIFACT
+#define SND_PW 1                        /* pulse-width tones: the bass */
 #include "layout.inc"
 
 BAR             equ     16              ; the bar's lines at the top
@@ -467,7 +468,8 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 bcs     lp_go
                 jsr     bar_show        ; (the bonus on the score, though)
                 jmp     lp_end
-lp_go:          jsr     spies_move
+lp_go:          jsr     bass            ; (the bass line, M: off, on)
+                jsr     spies_move
                 jsr     doors_tick      ; (doors open: closing in time)
                 jsr     emp_check       ; (our floor empty a while: one out)
                 PROF    $FA
@@ -8025,6 +8027,109 @@ in_w:           fcb     0
                 fcb     0
                 endm
                 dephase
+
+; ------------------------------------------------------------ the bass
+; Loaded with the program after the variables (BSS_USED to BSS_END):
+; the engine's background line (sndbg.asm), the bass line under the
+; play: plucked notes (pulse-width decays), the sounds over it.  bass:
+; each update of play (not the scenes: the line picks up after); M turns
+; it off and on
+                org     BSS_USED
+#include "sndbg.asm"
+bass:           ldaa    #$FF-$20        ; (M: column 5, row 1)
+                staa    P1DAT
+                ldab    KBD
+                ldaa    #$FF
+                staa    P1DAT
+                andb    #$02            ; (0: down)
+                cmpb    bs_key
+                beq     bsl_f1
+                stab    bs_key          ; (pressed anew: off, or on; off,
+                bne     bsl_f1          ; ... a note ringing dies away)
+                com     bs_off
+bsl_f1:          tst     bs_off
+                bne     bsl_r
+                ldx     bg_line         ; (on, not playing: from the start)
+                bne     bsl_go
+                ldx     #bass_line
+                jsr     bg_start
+bsl_go:          jmp     bg_frame
+bsl_r:           rts
+bs_key:         fcb     $02
+bs_off:         fcb     0
+; the line: D minor, about 100 a minute: D, D-D, A, G | D, D-D, F, E;
+; D, D-D, A, C | B flat, A, G, A; a bar's rest, near enough
+bass_line:
+                fcb     36
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     36
+                fdb     bn_a2
+                fcb     36
+                fdb     bn_g2
+                fcb     36
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     36
+                fdb     bn_f2
+                fcb     36
+                fdb     bn_e2
+                fcb     36
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     36
+                fdb     bn_a2
+                fcb     36
+                fdb     bn_c3
+                fcb     36
+                fdb     bn_as2
+                fcb     36
+                fdb     bn_a2
+                fcb     36
+                fdb     bn_g2
+                fcb     127             ; (the last: a bar's rest after)
+                fdb     bn_a2
+                fcb     0
+bn_d2:          fcb     17, SND_TONE|SND_PWM   ; (D2, plucked: cut short by
+                fdb     6097, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+bn_a2:          fcb     17, SND_TONE|SND_PWM   ; (A2, plucked: cut short by
+                fdb     4067, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+bn_g2:          fcb     17, SND_TONE|SND_PWM   ; (G2, plucked: cut short by
+                fdb     4567, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+bn_f2:          fcb     17, SND_TONE|SND_PWM   ; (F2, plucked: cut short by
+                fdb     5126, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+bn_e2:          fcb     17, SND_TONE|SND_PWM   ; (E2, plucked: cut short by
+                fdb     5430, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+bn_c3:          fcb     17, SND_TONE|SND_PWM   ; (C3, plucked: cut short by
+                fdb     3420, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+bn_as2:         fcb     17, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
+                fdb     3842, 0              ; ... the next note when it
+                fcb     128, -8                 ; ... comes sooner)
+                fcb     0
+                if      *>BSS_END
+                error   "the bass's past BSS_END"
+                endif
 
 ; ------------------------------------------------------------ the start
 ; start: the program's start, run once: loaded with it into the screen's
