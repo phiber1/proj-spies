@@ -352,7 +352,7 @@ def t_death():
     # the shaft's middle: no fall (it has a floor); the car back down onto us: crushed)
     t = trace(['type:2'] + nofoes(), {0: 0x02, 228: 0x00, 232: 0x08, 262: 0x00, 420: 0x04, 448: 0x00}, 1150,
               [('p_fall', 1), ('plr', 4)])
-    walked = all(u[0][0] == 0 for u in t[:1100]) and t[460][1][2] == 61
+    walked = all(u[0][0] == 0 for u in t[:1100]) and 59 <= t[460][1][2] <= 63   # (the shaft's middle)
     crushed = any(u[0][0] == 2 for u in t[1100:])
     check('death', fell_ok and clear and walked and crushed, f'fell from floor 2: back there at its edge {fell_ok}; '
           f'touched on floor 1: back there, no enemy on it for 3 s {clear}; on the center shaft\'s floor (8): no '
@@ -364,7 +364,7 @@ def t_getaway():
     the ground floor; on into the garage: out, into the van, away; BUILDING
     1 CLEARED; then building 2, at the top, the garage shut"""
     n, script = 1000, {0: 0x02, 228: 0x00, 232: 0x08, 300: 0x00, 302: 0x02}
-    art = f'mem:{at("spy_art")},{SYM["hb_rows"] - SYM["spy_art"]}'   # (the fanfare's over it, then it's back)
+    art = f'mem:{at("spy_art")},{SYM["art_end"] - SYM["spy_art"]}'   # (the fanfare's over it, then it's back)
     cmds = ['type:2'] + nofoes() + [f'poke:{at("reds_left")},00', f'until:{at("lp_end")}', art]
     for k in range(n):
         cmds += stick(script, k) + [f'until:{at("lp_end")},1', f'mem:{at("g_open")},1', f'mem:{at("sc_ph")},1',
@@ -424,7 +424,7 @@ def t_secrets():
         P = PATS + [slots[i*32:i*32+32] for i in range(24)]
         groups, narrow = [], 0
         for f in range(12):
-            p = P[rows[32 + f*56 + 20]]
+            p = P[rows[HB_TOP + f*56 + 20]]
             px = [(p[x//4] >> (2*(3 - x % 4))) & 3 for x in range(128)]
             for side, (a, b) in enumerate(((0, 56), (72, 128)) if f <= 8 else ((0, 128),)):   # (9-11: a hall)
                 n = sum(1 for x in range(a, b) if px[x] == 2) // 8

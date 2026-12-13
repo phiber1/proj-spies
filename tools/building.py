@@ -22,7 +22,13 @@ FLOOR_H = 56            # lines a floor: slab, wall, frame tops, doors
 SLAB, WALL, FRAME = 4, 6, 2     # (doors tall: a jump stays in front of them)
 DOOR = FLOOR_H - SLAB - WALL - FRAME
 NFLOORS = 12
-SKY = 24                # rows of sky above the roof
+SKY = 116               # rows of sky above the roof (room for the intro:
+SKY_V = 92              # ... the roof and the top floor at the view's
+                        # ... bottom); the first SKY_V not stored: they
+                        # ... fall on the end of the death's art, made sky
+                        # ... (0s) by the intro, which borrows that art
+HATCH_L, HATCH_R = 24, 36   # the roof's hatch: pixels (its blue panel
+                            # ... inside, rows 1-6 of the roof's 8)
 ROOF = 8
 ST_ROWS = 8             # under the ground floor: the street (the right
 GARAGE = 0              # ... shaft shut: the way down, till it opens), the
@@ -82,7 +88,7 @@ def line(f, kind, marked=()):
     if kind == "sky":
         return px
     for x in range(m, 128 - m):
-        px[x] = W if kind in ("slab", "roof", "street", "street_open", "bslab") else K
+        px[x] = W if kind in ("slab", "roof", "hatch", "street", "street_open", "bslab") else K
     if kind in ("street", "street_open"):       # (the side shafts barred, in
         px = [W] * 128                          # ... blue, so it shows when
         for sl, sr in shafts(NFLOORS - 1):      # ... the right one opens: black,
@@ -96,7 +102,10 @@ def line(f, kind, marked=()):
         px[m] = W if kind == "garage" else K    # ... floor's; the left one
         px[128 - m - 1] = W                     # ... open low down: the way out)
         return px
-    if kind not in ("roof",):
+    if kind == "hatch":                         # (the roof's hatch: a blue
+        for x in range(HATCH_L + 1, HATCH_R - 1):   # ... panel, white round it)
+            px[x] = B
+    if kind not in ("roof", "hatch"):
         px[m] = px[128 - m - 1] = W                 # the building's sides
         sh = shafts(f)                              # (a slab: open where
         if kind == "slab" and f + 1 < NFLOORS:      # ... the shaft goes on
@@ -317,8 +326,10 @@ def art():
     for r in spy_art(DIE, DIE_POSES):
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     rows = building()[2]
-    print("hb_rows:")
-    for i in range(0, len(rows), 16):
+    assert not any(rows[:SKY])
+    print("art_end:                         ; (the art's end; the rows from here)")
+    print(f"hb_rows         equ     *-{SKY_V}   ; (rows 0-{SKY_V - 1}: the art's last bytes)")
+    for i in range(SKY_V, len(rows), 16):
         print("                fcb     " + ",".join(str(v) for v in rows[i:i + 16]))
 
 
@@ -335,7 +346,9 @@ def building():
         rows.extend([index[p]] * n)
 
     use(line(0, "sky"), SKY)
-    use(line(0, "roof"), ROOF)
+    use(line(0, "roof"), 1)
+    use(line(0, "hatch"), ROOF - 2)
+    use(line(0, "roof"), 1)
     floors = []         # each floor: its door rows' first row, door pattern
     for f in range(NFLOORS):
         use(line(f, "wall"), WALL)

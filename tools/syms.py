@@ -20,7 +20,7 @@ def symbols(path):
 def main():
     path, what = sys.argv[1], sys.argv[2]
     s = symbols(path)
-    lo, hi = s['spy_art'], s['hb_rows'] - 1     # (spy_art, die_art: up to hb_rows)
+    lo, hi = s['spy_art'], s['art_end'] - 1     # (spy_art, die_art: up to the rows)
     if what == 'inc':
         print(f'MUS_BASE        equ     ${lo:04X}')
         print(f'MUS_END         equ     ${hi:04X}')
