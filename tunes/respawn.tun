@@ -1,8 +1,14 @@
-# respawn.tun: back in the building (HI-RISE SPIES): the sting's motif,
-# answered: doo, doo-doo, doo (up); doo, doo-doo, doo (down a step)
+# respawn.tun: a life lost (HI-RISE SPIES): the fall (A, F, D in
+# octaves, down onto the low fifth), then the sting's motif answered as we
+# come back: doo, doo-doo, doo (up); doo, doo-doo, doo (down a step)
 # (vol 2: clipped where the voices peak together: nearly as loud as the
 # square sounds, with an edge of urgency)
 vol 2
+A3 A4     130
+F3 F4     130
+D3 D4     130
+D3 A3     600
+-         150
 D3 A3     260
 -          40
 D3 A3     130

@@ -4742,8 +4742,10 @@ pfl_dead:       jsr     p_dying
 ; back worked out (a fall's, when it began), a moment's wait (a collapse
 ; and a blink, or a fall's end and a blink), the car we're in or on
 ; staying
-DIE_T           equ     75              ; (updates dead (2.5 s), then back)
-DIE_F1          equ     DIE_T-10        ; (doubled over till then, then slumped)
+DIE_T           equ     16              ; (updates dead (0.5 s): doubled over,
+DIE_F1          equ     DIE_T-6         ; ... then slumped; then the music of
+                                        ; ... it (SPIESSAD's, over the slumped
+                                        ; ... figure), then back)
 SAFE_T          equ     90              ; (updates our floor's free of enemies)
 p_die:          ldaa    p_fall
                 cmpa    #2
@@ -4777,24 +4779,8 @@ pdi_f1:         ldaa    #2
                 addd    #CAR_H-2-32
                 std     plr+S_ROW
                 clr     plr+S_OK
-pdi_f2:
-                ldx     #s_die          ; (the jingle)
-                ldaa    #10
-                jsr     snd_play
-pdi_r:          rts
-
-; s_die: our death's jingle: down, and a slide to the bottom
-s_die:          fcb     4, SND_TONE
-                fdb     1141, 0         ; (G)
-                fcb     4, SND_TONE
-                fdb     1356, 0         ; (E)
-                fcb     4, SND_TONE
-                fdb     1708, 0         ; (C)
-                fcb     6, SND_TONE
-                fdb     2283, 40        ; (low G, sliding)
-                fcb     12, SND_TONE
-                fdb     2600, 70        ; (and on down)
-                fcb     0
+pdi_f2:         jmp     snd_stop        ; (silent: its music comes after,
+pdi_r:          rts                     ; ... in sine)
 
 ; p_dying: dead, the wait: doubled over, then slumped (die_art; player_draw
 ; draws it), lying there (in a car too); then back
@@ -6667,11 +6653,11 @@ i               set     i-2
 #include "spies_art.inc"
 ; the play's sounds: shots (ours, theirs), an enemy hit, a jump, a door's
 ; creak and thud, a red door done
-s_shot:         fcb     3, SND_TONE
-                fdb     260, 40
+s_shot:         fcb     2, SND_TONE     ; (tight: a quick falling zip)
+                fdb     240, 70
                 fcb     0
-s_esht:         fcb     4, SND_TONE
-                fdb     420, 60
+s_esht:         fcb     3, SND_TONE
+                fdb     400, 90
                 fcb     0
 s_hit:          fcb     3, SND_NOISE
                 fdb     500, 0
@@ -6693,7 +6679,7 @@ s_shut:         fcb     1, SND_NOISE    ; (a door shut: its latch, tk-tk)
                 fcb     0
 s_got:          fcb     4, SND_TONE
                 fdb     339, 0          ; (E6)
-                fcb     10, SND_TONE
+                fcb     4, SND_TONE
                 fdb     254, 0          ; (A6)
                 fcb     0
 ; van_mk (here in the low segment: run once): the van's art at a shift of 2 pixels (VAN_S2, in the screen's
