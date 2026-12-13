@@ -468,7 +468,11 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 bcs     lp_go
                 jsr     bar_show        ; (the bonus on the score, though)
                 jmp     lp_end
-lp_go:          jsr     bass            ; (the bass line, M: off, on)
+lp_go:          ldd     vt              ; (the bass line, M: off, on; not
+                subd    #MAX_PLAY       ; ... once the view's gone down into
+                bhi     lp_g1           ; ... the garage: the getaway's)
+                jsr     bass
+lp_g1:
                 jsr     spies_move
                 jsr     doors_tick      ; (doors open: closing in time)
                 jsr     emp_check       ; (our floor empty a while: one out)
@@ -1783,12 +1787,16 @@ sp_bx:          ldd     sp_rec
                 ldx     sp_s
                 rts
 ; sp_bnext: a shot of enemy sp_rec's burst fired: more to come, its
-; count to the shot set back SHOT_GAP
+; count to the shot set back SHOT_GAP; but crouched, that was the last
+; (low shots are jumped, and a jump clears only one: a low burst would
+; be no dodging; its next aim sets the count anew)
 sp_bnext:       bsr     sp_bx
                 tst     0,x
                 beq     sbn_r
                 dec     0,x
                 ldx     sp_rec
+                tst     S_DT,x
+                bne     sbn_r
                 ldaa    #AIM_HOLD+SHOT_GAP
                 staa    S_FT,x
 sbn_r:          rts
