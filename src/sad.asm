@@ -8,6 +8,7 @@
                 cpu     6801
                 page    0
 #define GFX_MODE GFX_ARTIFACT
+#define SDM_NOSKIP 1                    /* a life lost: its music whole */
 #include "layout.inc"
 #include "mus_syms.inc"
                 org     MUS_BASE

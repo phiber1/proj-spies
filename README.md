@@ -87,8 +87,9 @@ high score (saved to the SD card when a game ends with a new one), the
 building's number and the lives. The top floor, where you begin, has
 no enemies at first. Enemies fire bursts of one to three shots (three in
 flight at most, as yours).
-Test keys: 1-8 the scroll's speed, R the secret doors placed anew, L the
-next level, E the enemies placed anew.
+Test keys (debug builds only, not `make DEBUG=0`): 1-8 the scroll's
+speed, R the secret doors placed anew, L the next level, E the enemies
+placed anew.
 
 ## Building
 

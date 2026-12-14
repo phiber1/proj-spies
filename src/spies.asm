@@ -454,10 +454,12 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 ldd     FRC
                 std     t0
                 jsr     snd_frame       ; (a sound's step: an update each)
+                if      DEBUG           ; (the test keys: 1-8, R, L, E)
                 jsr     keys
                 jsr     key_r
                 jsr     key_l
                 jsr     key_s
+                endif
                 inc     tick
                 PROF    $F9
                 jsr     kbd_read        ; (us: the stick)
@@ -516,6 +518,7 @@ lp_end:         ldd     FRC             ; its cycles: to the debug port
                 DBGA
                 jmp     loop
 
+                if      DEBUG           ; (a test key: debug builds only)
 ; keys: 1-8 the speed
 keys:           ldx     #keytab
 ky_b1:          ldaa    0,x
@@ -542,7 +545,9 @@ keytab:         fcb     $FF-$02,$10,1   ; 1 (column 1, row 4)
                 fcb     $FF-$80,$10,12  ; 7
                 fcb     $FF-$01,$20,16  ; 8 (column 0, row 5)
                 fcb     0
+                endif
 
+                if      DEBUG           ; (a test key: debug builds only)
 ; key_r: R pressed: the secret doors placed anew (everything drawn again)
 key_r:          ldaa    #$FF-$04        ; (column 2, row 2)
                 staa    P1DAT
@@ -562,6 +567,7 @@ kq_f1:          cmpa    rkey
                 ldaa    #1
                 staa    first
 kq_r:           rts
+                endif
 
 ; set_level: the level's enemies (d_tab by lvl, the 6th and on alike):
 ; level 1 easy (slow shots, seldom, hardly a jump or a crouch); each
@@ -622,6 +628,7 @@ d_tab:          fdb     $0140
                 fdb     $0280
                 fcb     30, 31, 224, 136, 16, 17, 22
 
+                if      DEBUG           ; (a test key: debug builds only)
 ; key_l: L pressed: the next level (1-6), its secret doors placed
 key_l:          ldaa    #$FF-$10        ; (column 4, row 1)
                 staa    P1DAT
@@ -648,6 +655,7 @@ kl_f2:          staa    lvl
                 ldaa    #1
                 staa    first
 kl_r:           rts
+                endif
 
 ; d_bit: door ds_d of floor ds_f: X its floor's red bits (fl_red), A its
 ; bit
@@ -881,6 +889,7 @@ rn_f1:          stab    xs_t+1
                 std     seed
                 rts
 
+                if      DEBUG           ; (a test key: debug builds only)
 ; key_s: S pressed: enemies a floor 0, 1, 2 (placed anew)
 key_s:          ldaa    #$FF-$20        ; (E: column 5, row 0; S walks)
                 staa    P1DAT
@@ -897,10 +906,11 @@ ks_f1:          cmpa    skey
                 tsta
                 beq     ks_r
                 clr     top_pend
-                jsr     spies_init      ; (the enemies placed anew)
+                bsr     spies_init      ; (the enemies placed anew)
                 ldaa    #1
                 staa    first           ; (everything drawn again)
 ks_r:           rts
+                endif
 
 ; spies_init: the enemies placed at random, their shots none: each
 ; view's three floors 1 to 3 of them (none of the views empty), each on
@@ -1452,7 +1462,7 @@ so_b2:          jsr     rnd
                 ldx     sp_rec
                 adda    S_XMIN,x
                 staa    S_X,x
-                jsr     si_bit
+                bsr     si_bit
                 ldaa    #1
                 tstb
                 beq     so_f2
@@ -1709,7 +1719,7 @@ smv_nx:         ldx     sp_rec
                 cpx     sp_last
                 beq     smv_r
                 jmp     smv_b1
-smv_r:          jsr     sp_apart
+smv_r:          bsr     sp_apart
                 jmp     shots_move
 
 ; sp_apart: the hall's floors (under the center shaft: both a floor's
@@ -1974,7 +1984,7 @@ sht_b1:         stx     h_rec
                 ldab    H_OWN,x
                 cmpb    #$FF
                 beq     sht_ours
-                jsr     us_box          ; theirs: us?
+                bsr     us_box          ; theirs: us?
                 bcs     sht_nx
                 jsr     box_hit
                 bcc     sht_nx
@@ -1995,7 +2005,7 @@ sht_b2:         stx     sp_rec
                 ldaa    S_POSE,x
                 cmpa    #$FF
                 beq     sht_n2
-                jsr     fig_box
+                bsr     fig_box
                 jsr     box_hit
                 bcc     sht_n2
                 ldx     #s_hit          ; (its sound; an extra life's over it)
@@ -2069,7 +2079,7 @@ fig_box:        ldx     sp_rec
                 addd    #31
                 std     fb_bot
                 ldaa    S_POSE,x        ; (crouching: 2, 5, 6, 9)
-                jsr     pose_low
+                bsr     pose_low
                 bcc     fbx_r
                 ldd     fb_top
                 addd    #12
@@ -2396,7 +2406,7 @@ sd_b1:          stx     sp_rec
                 beq     sd_nx
                 tst     S_OK,x          ; (drawn: always looked at; else
                 bne     sd_go           ; ... only near the view)
-                jsr     sp_near
+                bsr     sp_near
                 bcs     sd_nx
 sd_go:          clr     sp_drew
                 ldx     sp_rec          ; (dying: flat on its back, pose 10
@@ -2405,7 +2415,7 @@ sd_go:          clr     sp_drew
                 bpl     sd_f1
                 ldd     #edie_art-10*384
 sd_f1:          std     sp_artb
-                jsr     spy_draw
+                bsr     spy_draw
                 tst     sp_drew         ; (drawn next to us: us again)
                 beq     sd_nx
                 jsr     near_us
@@ -2715,7 +2725,7 @@ sg_d2:          ldaa    sp_l            ; (a half row at the end: that line)
                 cmpa    sp_hi
                 bcc     sg_dk
                 jsr     sg_one
-sg_dk:          jsr     sg_knob         ; (the knobs' line: over its own)
+sg_dk:          bsr     sg_knob         ; (the knobs' line: over its own)
 sg_d3:          ldx     sp_rec          ; (as drawn)
                 ldd     sp_nt
                 std     S_OT,x
@@ -2739,7 +2749,7 @@ sk_line:        ldx     sp_rec
 ; sg_knob: the figure just drawn (lines max(nt, 0) .. sp_hi-1) over its
 ; door line's bytes: the knobs' line among them drawn again over its own
 ; (the knobs)
-sg_knob:        jsr     sk_line
+sg_knob:        bsr     sk_line
                 ldd     sk_l
                 tsta
                 bne     skn_r
@@ -2768,17 +2778,17 @@ skn_f1:         tsta
                 ldx     sp_s
                 ldaa    0,x
                 ldab    sp_nb
-                jsr     in_car
+                bsr     in_car
                 staa    sp_bg
                 ldaa    1,x
                 ldab    sp_nb
                 incb
-                jsr     in_car
+                bsr     in_car
                 staa    sp_bg+1
                 ldaa    2,x
                 ldab    sp_nb
                 addb    #2
-                jsr     in_car
+                bsr     in_car
                 staa    sp_bg+2
                 ldaa    sk_l+1
                 staa    sp_l
@@ -2895,32 +2905,32 @@ sfl_st:         ldx     sp_d
                 ldd     sp_t
                 std     0,x
                 rts
-sfl_us:         jsr     row_mode
+sfl_us:         bsr     row_mode
                 jsr     sf_src
                 ldaa    0,x
                 ldab    sp_u0
-                jsr     bg_us
+                bsr     bg_us
                 staa    sp_t
                 ldaa    1,x
                 ldab    sp_u0
                 incb
-                jsr     bg_us
+                bsr     bg_us
                 staa    sp_t+1
                 ldaa    2,x
                 ldab    sp_u0
                 addb    #2
-                jsr     bg_us
+                bsr     bg_us
                 bra     sfl_st
 ; sf_bgbyte: line sp_l, byte sp_u0: its row's background
 sf_bgbyte:      tst     sp_us
                 beq     sfb_f1
-                jsr     row_mode
-sfb_f1:         jsr     sf_src
+                bsr     row_mode
+sfb_f1:         bsr     sf_src
                 ldaa    0,x
                 tst     sp_us
                 beq     sfb_f2
                 ldab    sp_u0
-                jsr     bg_us
+                bsr     bg_us
 sfb_f2:         ldx     sp_d
                 staa    0,x
                 rts
@@ -3010,7 +3020,7 @@ shots_draw:     tst     sh_new          ; (old places: those drawn, last
 sh_b0:          stx     sp_rec
                 tst     H_OK,x
                 beq     sh_n0
-                jsr     shot_draw
+                bsr     shot_draw
 sh_n0:          ldd     sp_rec
                 subd    #HREC
                 std     sp_rec
@@ -3022,7 +3032,7 @@ sh_new1:        ldx     #shots          ; (new places: those flying)
 sh_b1:          stx     sp_rec
                 tst     H_ON,x
                 beq     sh_nx
-                jsr     shot_draw
+                bsr     shot_draw
 sh_nx:          ldx     sp_rec
                 ldab    #HREC
                 abx
@@ -3036,7 +3046,7 @@ shot_draw:      tst     sh_new
                 clr     H_OK,x          ; ... before anything else is drawn)
                 ldaa    H_OX,x
                 ldab    H_OL,x
-                jsr     shd_at
+                bsr     shd_at
                 ldx     sp_rec
                 ldd     H_SAVE,x
                 std     sp_t
@@ -3057,7 +3067,7 @@ shd_f1:         ldd     H_ROW,x         ; the new: on the view?
                 ldaa    H_X,x
                 staa    H_OX,x
                 inc     H_OK,x
-                jsr     shd_at
+                bsr     shd_at
                 ldx     sp_d            ; (the bytes under it saved)
                 ldd     0,x
                 std     sp_t
@@ -3122,7 +3132,7 @@ player_init:    clr     p_mode          ; (in the elevator, at the top)
                 ldd     #HB_TOP+SPY_ROW
                 std     S_ROW,x
                 ldx     #cars           ; (the center car: us in it; it goes
-                jsr     p_set           ; ... down after its pause, steered or
+                bsr     p_set           ; ... down after its pause, steered or
                 ldaa    #1              ; ... not; but stepped out of at the
                 staa    cars+13         ; ... top, it waits there for us till
                 staa    c0_wait         ; ... it's taken us away)
@@ -3202,7 +3212,7 @@ pm_f0h:         jmp     pm_floor
 pm_car:         tst     p_fall          ; in the elevator (dead: the wait)
                 beq     pmc_al
                 jmp     p_falling
-pmc_al:         jsr     car0_at
+pmc_al:         bsr     car0_at
                 tst     g_open          ; (the right car at the garage, us
                 beq     pmc_a0          ; ... in it: the getaway)
                 ldx     p_car
@@ -3479,7 +3489,7 @@ pw_r:           rts
 ; shaft at the stretches' inner ends; on the side shafts' floors, the
 ; side shafts at their outer ends
 p_clamp:        psha
-                jsr     p_walk
+                bsr     p_walk
                 pula
                 cmpa    0,x             ; (below the low end: the left
                 bcc     pk_f1           ; ... side's outer, the right's inner)
@@ -3500,7 +3510,7 @@ pk_f1:          cmpa    1,x             ; (past the high end: the left
                 ldaa    1,x
                 rts
 pk_f3:          psha                    ; (into a shaft: our car here, or
-                jsr     p_carhere       ; ... clear of our lines: its roof
+                bsr     p_carhere       ; ... clear of our lines: its roof
                 bcs     pk_in           ; ... level with us, or the shaft
                 jsr     p_clear         ; ... empty (to fall in); else its
                 bcs     pk_in           ; ... edge a wall)
@@ -3619,7 +3629,7 @@ p_enter:        ldaa    p_fl
                 clr     plr+S_JT
                 clr     plr+S_DT
                 clr     p_st
-                jsr     pin_w3          ; (its door: a third open)
+                bsr     pin_w3          ; (its door: a third open)
                 jsr     p_stand
                 jmp     pm_end
 
@@ -3682,7 +3692,7 @@ pin_out:        clr     p_hid           ; (out: the door open, us in front)
                 ldaa    0,x
                 inca
                 staa    plr+S_X
-                jsr     pin_w3          ; (its door opening)
+                bsr     pin_w3          ; (its door opening)
                 ldaa    #DOOR_IN
                 staa    p_tm
                 ldaa    #3
@@ -3869,13 +3879,13 @@ pr_sqd:         inc     p_sq            ; (the car still stopped)
 pr_f0a:         tst     S_JT,x          ; (a jump: up and down again)
                 beq     pr_f1
                 dec     S_JT,x
-                jsr     p_stand
+                bsr     p_stand
                 jmp     pm_end
 pr_f1:          tst     p_st            ; (a shot's pose: held a moment)
                 beq     pr_f2
                 dec     p_st
                 jmp     pm_pose
-pr_f2:          jsr     p_crouch        ; (Z: down, staying; W: up again)
+pr_f2:          bsr     p_crouch        ; (Z: down, staying; W: up again)
 pr_f3:          tst     pm_fire         ; (fire: standing or crouching)
                 beq     pr_f4
                 jsr     p_fire
@@ -3940,9 +3950,9 @@ pr_w1:          staa    S_DIR,x
                 cmpa    #$FF
                 beq     pr_off
                 jmp     pm_pose         ; (the cable: no)
-pr_off:         jsr     p_levr
+pr_off:         bsr     p_levr
                 bcc     pr_no
-                jsr     p_offok
+                bsr     p_offok
                 bcc     pr_no
                 ldaa    p_lfl
                 staa    p_fl
@@ -4192,7 +4202,7 @@ bs_vmax:        fdb     VT0
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
 ; there: a new game at once)
-g_over:         jsr     go_ld
+g_over:         bsr     go_ld
                 bcs     gov_e
                 jmp     OVL3_OVER
 gov_e:          jsr     new_game0
@@ -4202,7 +4212,7 @@ gov_e:          jsr     new_game0
 ; secrets: the red doors placed anew (place_secrets: in SPIESBEG.BIN,
 ; loaded at OVL2_BASE, over US_M9: our poses made again after)
 secrets:        ldd     #s_beg
-                jsr     file_ld
+                bsr     file_ld
                 bcs     scr_r           ; (not there: as they were)
                 jsr     place_secrets
                 jmp     us_mirror
@@ -4453,8 +4463,8 @@ vdo_r:          rts
 ; with a sound: the street under the right shaft open (drawn anew), its
 ; car's lowest floor the garage, the view allowed down to it
 GROUND_ROW      equ     HB_TOP+SPY_ROW+(NFLOORS-1)*HB_FLOOR_H
-g_check:        tst     g_open
-                bne     gc_r
+g_check:        ldaa    g_open          ; (open: the barrier flashing, a
+                bne     gc_fl           ; ... while)
                 tst     reds_left
                 bne     gc_r
                 tst     p_fall
@@ -4473,25 +4483,39 @@ gc_f1:          subd    #GROUND_ROW-HB_FLOOR_H/2+1
                 subd    #HB_FLOOR_H-1
                 bcc     gc_r
                 inc     g_open
-                ldx     #hb_rows+HB_STREET
-                ldab    #ST_ROWS
                 ldaa    #PAT_ST_OPEN
-gc_b1:          staa    0,x
-                inx
-                decb
-                bne     gc_b1
+                bsr     gc_pat
                 ldaa    #NFLOORS        ; (the right car: down to the garage)
                 staa    cars+2*CREC+11
                 ldd     #MAX_TOP
                 std     max_top
-                ldaa    #1
-                staa    first
                 ldx     #s_open
                 ldaa    #8
                 jmp     snd_play
+; gc_fl: A = g_open (its updates since, from 1): the barrier back at 4,
+; gone at 8, back at 12, gone for good at 16 (two flashes)
+gc_fl:          cmpa    #16
+                bcc     gc_r
+                inca
+                staa    g_open
+                bita    #3
+                bne     gc_r
+                anda    #4
+                beq     gc_f2
+                ldaa    #PAT_ST_SHUT-PAT_ST_OPEN
+gc_f2:          adda    #PAT_ST_OPEN
+; gc_pat: A = the street's pattern: its rows, all drawn again
+gc_pat:         ldx     #hb_rows+HB_STREET
+                ldab    #ST_ROWS
+gc_b1:          staa    0,x
+                inx
+                decb
+                bne     gc_b1
+                ldaa    #1
+                staa    first
 gc_r:           rts
 ; s_open: the way down open: a rumble going deeper (noise, slowing),
-; then a rising minor arpeggio (A5 C6 E6, A6 held): like nothing else
+; then a rising minor arpeggio (A5 C6 E6 A6): like nothing else
 s_open:         fcb     20, SND_NOISE
                 fdb     900, 40
                 fcb     4, SND_REST
@@ -4502,7 +4526,7 @@ s_open:         fcb     20, SND_NOISE
                 fdb     428, 0
                 fcb     4, SND_TONE
                 fdb     339, 0
-                fcb     14, SND_TONE
+                fcb     4, SND_TONE
                 fdb     254, 0
                 fcb     0
 
@@ -4583,7 +4607,7 @@ pj_sh:          jsr     p_carhere       ; (the car at our floor: into it,
                 clr     p_jx
                 jmp     p_toroof
 pj_cf:          jmp     p_cabfall
-pj_nb:          jsr     p_clear         ; (the car above our jump: across)
+pj_nb:          bsr     p_clear         ; (the car above our jump: across)
                 bcs     pj_f1
                 ldaa    p_ox            ; (the car in the way: the edge)
                 staa    plr+S_X
@@ -4651,7 +4675,7 @@ p_land:         jsr     p_inshaft
                 ldaa    p_rx
                 staa    plr+S_X
                 jmp     p_into
-pld_f0:         jsr     p_level
+pld_f0:         bsr     p_level
                 bcc     pld_fall
 pld_r:          rts
 
@@ -4661,7 +4685,7 @@ pld_r:          rts
 ; a fall
 p_edge:         jsr     p_inshaft
                 bcc     pld_r
-                jsr     p_level
+                bsr     p_level
                 bcc     pe_f1
                 ldaa    plr+S_X
                 cmpa    p_px
@@ -4783,9 +4807,9 @@ pfl_f3:         ldd     plr+S_ROW       ; (the side shafts: no bottom, on
                 ldaa    #8
 pfl_f4:         staa    plr+S_POSE
                 jmp     pm_end
-pfl_hit:        jsr     p_die           ; fallen: dead
+pfl_hit:        bsr     p_die           ; fallen: dead
                 jmp     pm_end
-pfl_dead:       jsr     p_dying
+pfl_dead:       bsr     p_dying
                 jmp     pm_end
 
 ; p_die: we're dead (shot, touched, scrunched, fallen): where we'll come
@@ -4804,7 +4828,7 @@ p_die:          ldaa    p_fall
                 tsta                    ; ... known; no collapse)
                 bne     pdi_f1
                 inc     p_dk
-                jsr     rs_calc
+                bsr     rs_calc
 pdi_f1:         ldaa    #2
                 staa    p_fall
                 ldaa    #DIE_T
@@ -4955,11 +4979,11 @@ prg_f1:         ldaa    #1
                 mul
                 addd    #spies
                 std     sp_rec
-                jsr     prg_foe
+                bsr     prg_foe
                 ldd     sp_rec
                 addd    #SREC
                 std     sp_rec
-                jsr     prg_foe
+                bsr     prg_foe
                 ldx     #da_tab         ; (doors open: shut now)
 prg_d1:         tst     2,x
                 beq     prg_d2
@@ -4974,7 +4998,7 @@ prg_d2:         inx
                 clr     cars+CREC+8
                 clr     cars+2*CREC+8
                 ldaa    rs_fl           ; (the view: our floor's, at once)
-                jsr     view_of
+                bsr     view_of
                 std     vt
                 std     vt_to
                 ldaa    #1
@@ -5072,7 +5096,7 @@ pri_r:          rts
 p_into:         clr     p_mode
                 clr     p_st
                 clr     plr+S_DT
-                jsr     p_rider
+                bsr     p_rider
                 ldx     p_car
                 ldaa    12,x            ; (its pause afresh: then on its
                 staa    3,x             ; ... way, with us, if we don't
@@ -5280,9 +5304,9 @@ pd_b1:          stx     sp_rec
                 ldaa    S_POSE,x
                 cmpa    #$FF
                 beq     pd_n1
-                jsr     near_us
+                bsr     near_us
                 bcc     pd_n1
-                jsr     m_draw
+                bsr     m_draw
 pd_n1:          ldx     sp_rec
                 ldab    #SREC
                 abx
@@ -5634,7 +5658,7 @@ cmv_go:         jsr     car_move        ; (else on its way: coming through
                 jsr     p_nudge         ; ... us, we're pushed back off it)
                 bra     cmv_f2
 cmv_f1a:        jsr     car_move
-cmv_f2:         jsr     car_save
+cmv_f2:         bsr     car_save
                 ldx     c_rec
                 ldab    #CREC
                 abx
@@ -5643,9 +5667,9 @@ cmv_f2:         jsr     car_save
                 rts
 cars_draw:      ldx     #cars           ; (then: the view they're drawn in)
 cdr_b1:         stx     c_rec
-                jsr     car_load
+                bsr     car_load
                 jsr     car_draw
-                jsr     car_save
+                bsr     car_save
                 ldx     c_rec
                 ldab    #CREC
                 abx
@@ -5939,25 +5963,25 @@ cd_draw:        ldd     vt              ; its lines: roof, inside, rider
                 stab    c_de
                 jsr     c_dest
                 ldaa    #2              ; (the roof: white)
-                jsr     cd_len
+                bsr     cd_len
                 ldx     #car_white
-                jsr     cd_fill
+                bsr     cd_fill
                 ldaa    #CAR_RR0        ; (the inside, down to the rider)
-                jsr     cd_len
+                bsr     cd_len
                 ldx     #car_int
-                jsr     cd_fill
+                bsr     cd_fill
                 ldaa    #CAR_RR0+2*CAR_RRN ; (the rider: its rows, or the
-                jsr     cd_len          ; ... inside, empty)
+                bsr     cd_len          ; ... inside, empty)
                 ldab    c_pad
                 bne     cd_rid
                 ldx     #car_int
-                jsr     cd_fill
+                bsr     cd_fill
                 bra     cd_flr
-cd_rid:         jsr     cd_rider
+cd_rid:         bsr     cd_rider
 cd_flr:         ldaa    #CAR_H          ; (the floor: white)
-                jsr     cd_len
+                bsr     cd_len
                 ldx     #car_white
-                jsr     cd_fill
+                bsr     cd_fill
 cd_r:           ldd     c_nt
                 std     c_ot
                 ldaa    #1
@@ -6016,7 +6040,7 @@ cd_rider:       tst     c_n
                 pula
                 lsra                    ; (odd: a pair's second line alone)
                 bcc     cri_f1
-                jsr     cri_one
+                bsr     cri_one
 cri_f1:         ldaa    c_n             ; (the pairs)
                 lsra
                 beq     cri_f2
@@ -6304,7 +6328,7 @@ rw_f6:          ldd     rw_hi
                 suba    rw_lo+1
                 bls     rw_nx
                 ldab    rw_lo+1
-                jsr     draw_run
+                bsr     draw_run
 rw_nx:          ldx     bp
                 inx
                 inx
@@ -6321,7 +6345,7 @@ rw_all:         clr     first
                 staa    scr
                 ldaa    #VIEW
                 clrb
-                jsr     draw_run
+                bsr     draw_run
                 bra     rw_done
 
 ; bnd_from: D = a row: bp = the first boundary past it
