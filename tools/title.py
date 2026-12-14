@@ -180,7 +180,8 @@ draw_title(8, 54)
 SMALL = {'A': ".#. #.# ### #.# #.#", 'N': "##. #.# #.# #.# #.#", 'B': "### #.# ##. #.# ###",
          'E': "### #.. ##. #.. ###", 'G': ".## #.. #.# #.# .##", 'M': "#.# ### ### #.# #.#", ' ': "... ... ... ... ..."}
 MARK = "AN ABENE GAME"
-mx = W_ - 4 * len(MARK) + 1                  # (4 pixels a character: 3 and a gap; the last gap off the edge)
+mx = W_ - 4 * len(MARK) - 1                  # (4 pixels a character, 3 and a gap; 2 in from the edge: a
+                                             # ... monitor's rounded corners)
 for i, ch in enumerate(MARK):
     for gy, row in enumerate(SMALL[ch].split()):
         for gx, c in enumerate(row):
