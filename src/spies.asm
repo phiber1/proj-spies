@@ -4143,6 +4143,47 @@ psc_f5:         jsr     0,x
 psc_new0:       jsr     new_bld
 psc_e:          jmp     pm_end
 
+; bass: the bass line under the play (sndbg.asm): M turns it off and
+; on; its tempo rises as we go down the building, by the deepest view
+; reached (bs_vmax: never back; new_bld starts it again at the top): from
+; the line's own (about 112 a minute) to near half as fast again
+bass:           ldaa    #$FF-$20        ; (M: column 5, row 1)
+                staa    P1DAT
+                ldab    KBD
+                ldaa    #$FF
+                staa    P1DAT
+                andb    #$02            ; (0: down)
+                cmpb    bs_key
+                beq     bsl_f1
+                stab    bs_key          ; (pressed anew: off, or on; off,
+                bne     bsl_f1          ; ... a note ringing dies away)
+                com     bs_off
+bsl_f1:         tst     bs_off
+                bne     bsl_r
+                ldd     vt              ; (the deepest view yet: deeper,
+                subd    bs_vmax         ; ... the tempo anew: 16 + a 64th of
+                bls     bsl_f2          ; ... the rows below the top view,
+                ldd     vt              ; ... 16 .. 23)
+                std     bs_vmax
+                subd    #VT0
+                lsrd
+                lsrd
+                lsrd
+                lsrd
+                lsrd
+                lsrd
+                addb    #16
+                stab    bg_rate
+bsl_f2:         ldx     bg_line         ; (on, not playing: from the start)
+                bne     bsl_go
+                ldx     #bass_line
+                jsr     bg_start
+bsl_go:         jmp     bg_frame
+bsl_r:          rts
+bs_key:         fcb     $02
+bs_off:         fcb     0
+bs_vmax:        fdb     VT0
+
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
 ; there: a new game at once)
 g_over:         jsr     go_ld
@@ -4278,6 +4319,9 @@ nb_b2:          staa    0,x
                 ldd     #VT0
                 std     vt
                 std     vt_to
+                std     bs_vmax         ; (the bass's tempo: from the top)
+                ldab    #16
+                stab    bg_rate
                 ldaa    #1
                 staa    first
                 jmp     intro           ; (the intro, then the art and the
@@ -8008,94 +8052,73 @@ in_w:           fcb     0
 ; it off and on
                 org     BSS_USED
 #include "sndbg.asm"
-bass:           ldaa    #$FF-$20        ; (M: column 5, row 1)
-                staa    P1DAT
-                ldab    KBD
-                ldaa    #$FF
-                staa    P1DAT
-                andb    #$02            ; (0: down)
-                cmpb    bs_key
-                beq     bsl_f1
-                stab    bs_key          ; (pressed anew: off, or on; off,
-                bne     bsl_f1          ; ... a note ringing dies away)
-                com     bs_off
-bsl_f1:          tst     bs_off
-                bne     bsl_r
-                ldx     bg_line         ; (on, not playing: from the start)
-                bne     bsl_go
-                ldx     #bass_line
-                jsr     bg_start
-bsl_go:          jmp     bg_frame
-bsl_r:           rts
-bs_key:         fcb     $02
-bs_off:         fcb     0
-; the line: D minor, about 100 a minute: D, D-D, A, G | D, D-D, F, E;
+; the line: D minor, about 112 a minute (faster lower down): D, D-D, A, G | D, D-D, F, E;
 ; D, D-D, A, C | B flat, A, G, A; a bar's rest, near enough
 bass_line:
-                fcb     36
+                fcb     32
                 fdb     bn_d2
-                fcb     18
+                fcb     16
                 fdb     bn_d2
-                fcb     18
+                fcb     16
                 fdb     bn_d2
-                fcb     36
+                fcb     32
                 fdb     bn_a2
-                fcb     36
+                fcb     32
                 fdb     bn_g2
-                fcb     36
+                fcb     32
                 fdb     bn_d2
-                fcb     18
+                fcb     16
                 fdb     bn_d2
-                fcb     18
+                fcb     16
                 fdb     bn_d2
-                fcb     36
+                fcb     32
                 fdb     bn_f2
-                fcb     36
+                fcb     32
                 fdb     bn_e2
-                fcb     36
+                fcb     32
                 fdb     bn_d2
-                fcb     18
+                fcb     16
                 fdb     bn_d2
-                fcb     18
+                fcb     16
                 fdb     bn_d2
-                fcb     36
+                fcb     32
                 fdb     bn_a2
-                fcb     36
+                fcb     32
                 fdb     bn_c3
-                fcb     36
+                fcb     32
                 fdb     bn_as2
-                fcb     36
+                fcb     32
                 fdb     bn_a2
-                fcb     36
+                fcb     32
                 fdb     bn_g2
                 fcb     127             ; (the last: a bar's rest after)
                 fdb     bn_a2
                 fcb     0
-bn_d2:          fcb     17, SND_TONE|SND_PWM   ; (D2, plucked: cut short by
+bn_d2:          fcb     15, SND_TONE|SND_PWM   ; (D2, plucked: cut short by
                 fdb     6097, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
-bn_a2:          fcb     17, SND_TONE|SND_PWM   ; (A2, plucked: cut short by
+bn_a2:          fcb     15, SND_TONE|SND_PWM   ; (A2, plucked: cut short by
                 fdb     4067, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
-bn_g2:          fcb     17, SND_TONE|SND_PWM   ; (G2, plucked: cut short by
+bn_g2:          fcb     15, SND_TONE|SND_PWM   ; (G2, plucked: cut short by
                 fdb     4567, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
-bn_f2:          fcb     17, SND_TONE|SND_PWM   ; (F2, plucked: cut short by
+bn_f2:          fcb     15, SND_TONE|SND_PWM   ; (F2, plucked: cut short by
                 fdb     5126, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
-bn_e2:          fcb     17, SND_TONE|SND_PWM   ; (E2, plucked: cut short by
+bn_e2:          fcb     15, SND_TONE|SND_PWM   ; (E2, plucked: cut short by
                 fdb     5430, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
-bn_c3:          fcb     17, SND_TONE|SND_PWM   ; (C3, plucked: cut short by
+bn_c3:          fcb     15, SND_TONE|SND_PWM   ; (C3, plucked: cut short by
                 fdb     3420, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
-bn_as2:         fcb     17, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
+bn_as2:         fcb     15, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
                 fdb     3842, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
