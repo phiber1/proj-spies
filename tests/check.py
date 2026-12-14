@@ -183,8 +183,8 @@ def t_screen():
                                ('turning back as the view scrolls', ['type:2'], TURN),
                                ('riding a side elevator', ['type:2'], SIDE),
                                ('jumping across a shaft, and falling (no enemies)', ['type:2'] + nofoes(), JUMPS),
-                               ('riding on a car\'s roof', ['type:2'], ROOF),
-                               ('scrunched on a roof at the top', ['type:2'], SCRUNCH),
+                               ('riding on a car\'s roof (no enemies)', ['type:2'] + nofoes(), ROOF),
+                               ('scrunched on a roof at the top (no enemies)', ['type:2'] + nofoes(), SCRUNCH),
                                ('on the floors (other enemies: E)', ['type:2', 'frames:20', 'type:E'], FLOOR),
                                ('into a red door and out', ['type:2', f'until:{at("ps_seeded")}',
                                 f'poke:{at("seed")},000E'], RED),
@@ -354,9 +354,14 @@ def t_death():
               [('p_fall', 1), ('plr', 4)])
     walked = all(u[0][0] == 0 for u in t[:1100]) and 59 <= t[460][1][2] <= 63   # (the shaft's middle)
     crushed = any(u[0][0] == 2 for u in t[1100:])
-    check('death', fell_ok and clear and walked and crushed, f'fell from floor 2: back there at its edge {fell_ok}; '
+    # (on a car's roof, carried up into the shaft's top: squashed, dead)
+    t = trace(['type:2'] + nofoes(), SCRUNCH, 800, [('p_mode', 1), ('p_sq', 1), ('p_fall', 1)])
+    sq = next((k for k in range(800) if t[k][0][0] == 2 and t[k][1][0]), None)
+    scrunched = sq is not None and any(u[2][0] == 2 for u in t[sq:])
+    check('death', fell_ok and clear and walked and crushed and scrunched, f'fell from floor 2: back there at its edge {fell_ok}; '
           f'touched on floor 1: back there, no enemy on it for 3 s {clear}; on the center shaft\'s floor (8): no '
-          f'fall {walked}, the car down on us: dead {crushed}')
+          f'fall {walked}, the car down on us: dead {crushed}; on a roof, up into the shaft\'s top: squashed, '
+          f'dead {scrunched}')
 
 def t_getaway():
     """the red doors done (set so), the center car down to its last floor,
