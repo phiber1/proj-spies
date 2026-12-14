@@ -138,7 +138,7 @@ def text(s, y0, sx, sy, gap):
                         for dx in range(sx): pix.append((x + gx * sx + dx, y0 + gy * sy + dy))
         GLYPHS.append((pix, x + len(g[0]) * sx / 2, c))
         x += len(g[0]) * sx + gap
-def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=8):
+def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=12):
     """the title in the building's perspective: each line scaled about the vanishing line (narrower
     at the top); a letter at the center (within head_on of it) moved whole, unslanted; each pixel
     filling the span it maps to (no holes); then the sides (down and in toward the vanishing point),
@@ -146,7 +146,7 @@ def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=8):
     def sc(y): return s_top + (s_bot - s_top) * (y - y_top) / max(1, y_bot - y_top)
     warped = set()
     for pix, cx, ch in GLYPHS:
-        rigid = abs(cx - VPX) <= head_on or ch == 'I'   # (an I's bar is too thin to lean: it'd jog)
+        rigid = abs(cx - VPX) <= head_on
         ymid = (min(p[1] for p in pix) + max(p[1] for p in pix)) / 2
         shift = round((cx - VPX) * (sc(ymid) - 1))     # (one shift for the whole letter)
         for x, y in pix:
