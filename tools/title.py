@@ -124,24 +124,48 @@ FONT = {
  'E': ["XXXXX","X....","X....","XXXX.","X....","X....","XXXXX"],
  'P': ["XXXX.","X...X","X...X","XXXX.","X....","X....","X...."],
 }
+import math
+GLYPHS = []                                # each letter: (its pixels, its center x)
 def text(s, y0, sx, sy, gap):
     w = sum(len(FONT[c][0]) * sx + gap for c in s) - gap
     x = (W_ - w) // 2
     for c in s:
-        g = FONT[c]
+        g = FONT[c]; pix = []
         for gy, row in enumerate(g):
             for gx, ch in enumerate(row):
-                if ch != 'X': continue
-                for dy in range(sy):
-                    for dx in range(sx):
-                        px, py = x + gx * sx + dx, y0 + gy * sy + dy
-                        for ox, oy, col in ((1, 1, O), (0, 0, Wh)):
-                            if 0 <= px + ox < W_ and 0 <= py + oy < H_:
-                                if col == Wh or img[py + oy][px + ox] != Wh:
-                                    img[py + oy][px + ox] = col
+                if ch == 'X':
+                    for dy in range(sy):
+                        for dx in range(sx): pix.append((x + gx * sx + dx, y0 + gy * sy + dy))
+        GLYPHS.append((pix, x + len(g[0]) * sx / 2))
         x += len(g[0]) * sx + gap
+def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=8):
+    """the title in the building's perspective: each line scaled about the vanishing line (narrower
+    at the top); a letter at the center (within head_on of it) moved whole, unslanted; each pixel
+    filling the span it maps to (no holes); then the sides (down and in toward the vanishing point),
+    then the faces"""
+    def sc(y): return s_top + (s_bot - s_top) * (y - y_top) / max(1, y_bot - y_top)
+    warped = set()
+    for pix, cx in GLYPHS:
+        rigid = abs(cx - VPX) <= head_on
+        for x, y in pix:
+            if rigid:
+                warped.add((x + round((cx - VPX) * (sc(y) - 1)), y))
+            else:
+                x0 = VPX + (x - VPX) * sc(y); x1 = VPX + (x + 1 - VPX) * sc(y)
+                for xx in range(math.floor(x0 + 0.5), max(math.floor(x0 + 0.5) + 1, math.floor(x1 + 0.5))):
+                    warped.add((xx, y))
+    warped = [(x, y) for x, y in warped if 0 <= x < W_]
+    for k in range(8, 0, -1):              # (in half-line steps: no gaps where the lean jumps)
+        d = k / 2
+        for px, py in warped:
+            ox = round((VPX - px) * d / 40.0); oy = math.ceil(d)
+            for xx in range(min(0, ox), max(0, ox) + 1) if abs(ox) > 1 else (ox,):
+                if 0 <= px + xx < W_ and 0 <= py + oy < H_ and (xx == ox or True):
+                    img[py + oy][px + xx] = O if img[py + oy][px + xx] != Wh else Wh
+    for px, py in warped: img[py][px] = Wh
 text("HI-RISE", 8, 2, 3, 3)
 text("SPIES", 34, 3, 3, 4)
+draw_title(8, 54)
 # pack: 4 artifact pixels a byte (2 bits each), 32 bytes a line
 scr = bytearray()
 for y in range(H_):
