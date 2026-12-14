@@ -68,6 +68,8 @@ def span(y):
         if y >= top: best = (xl, xr)
     return best
 rnd = random.Random(7)
+srnd = random.Random(11)                                     # (two more spies, in lit windows)
+spies_more = [2]
 PITCH = 68 / 5                                               # one grid of window columns
 for ri, wy in enumerate(row_lines(58)):
     h = max(2, int((wy - VPY) / (192 - VPY) * 7) - 1)
@@ -81,10 +83,12 @@ for ri, wy in enumerate(row_lines(58)):
         x0, x1 = int(round(at(fl, wy))), int(round(at(fr, wy)))
         if x1 < 0 or x0 >= W_: continue
         on = rnd.random() < 0.2 or (ri, k) == (1, 1)
+        spy = (ri, k) == (1, 1) or (on and ri in (0, 2, 3) and k not in (0, 1, 2) and srnd.random() < 0.6 and spies_more[0] > 0)
+        if spy and (ri, k) != (1, 1): spies_more[0] -= 1
         for yy in range(wy - h, wy):
             for xx in range(max(0, x0), min(W_, max(x0 + 1, x1))):
                 img[yy][xx] = (O if on else mix(xx, yy, K, B, 0.2))
-        if (ri, k) == (1, 1):                                # a spy at the lit window
+        if spy:                                # a spy at the lit window
             cx = (x0 + x1) // 2; t = wy - h
             for dy, (a_, b_) in enumerate(((-2, 2), (-1, 1), (-1, 1), (-2, 2), (-2, 2), (-2, 2), (-2, 2))):
                 if t + dy < wy:
