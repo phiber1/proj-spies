@@ -11,9 +11,10 @@ interface, on an NTSC TV (artifact colors). You can also use the
 `--mcx32sd --8k`.
 
 Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESOVR.BIN`,
-`SPIESINT.BIN`, `SPIESSAD.BIN`, `SPIESMUS.BIN` and `SPIESART.BIN` on the
-SD card, then `LOADM"SPIES"` and `EXEC`. The game loads the others
-itself: a building's start (its red doors placed), the helicopter's
+`SPIESINT.BIN`, `SPIESSAD.BIN`, `SPIESTTL.BIN`, `SPIESMUS.BIN` and
+`SPIESART.BIN` on the SD card, then `LOADM"SPIES"` and `EXEC`. The game loads the others
+itself: the title screen (a dusk poster, its own sine music; any key
+begins), a building's start (its red doors placed), the helicopter's
 arrival, its end, the game over and the high score, the music of a life
 lost and of the fanfare (two-voice sine music), and the enemies' art
 again after them.

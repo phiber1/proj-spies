@@ -27,7 +27,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin build/spiesint.bin build/spiessad.bin
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin build/spiesint.bin build/spiessad.bin build/spiesttl.bin
 all: $(GAMEFILES)
 
 build:
@@ -86,6 +86,15 @@ build/spiessad.p: build/spiessad.s
 	cd build && asl -q -L -U spiessad.s
 build/spiessad.bin: build/spiessad.p build/mus_syms.inc tools/split.py
 	python3 tools/split.py $< $@ 0 `python3 tools/syms.py build/spies.lst range`
+# the title screen: its poster (tools/title.py), its music, its own program
+build/title.bin: tools/title.py | build
+	python3 tools/title.py $@
+build/spiesttl.s: src/ttl.asm build/title.bin build/title_tun.inc $(ENGSRC) | build
+	$(CC) $(CPPFLAGS) $< -o $@
+build/spiesttl.p: build/spiesttl.s
+	cd build && asl -q -L -U spiesttl.s
+build/spiesttl.bin: build/spiesttl.p tools/split.py
+	python3 tools/split.py $< $@ 6000 4000-57FF 5C00-5CFF 6000-ADFF
 build/spiesart.bin: build/spies.p build/mus_syms.inc tools/split.py
 	python3 tools/split.py --partial $< $@ 0 `python3 tools/syms.py build/spies.lst range`
 
@@ -100,6 +109,7 @@ run: $(GAMEFILES)
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
 	cp build/spiesint.bin $(SD)/SPIESINT.BIN
 	cp build/spiessad.bin $(SD)/SPIESSAD.BIN
+	cp build/spiesttl.bin $(SD)/SPIESTTL.BIN
 	$(EMU) --mcx32sd --8k --sd $(SD) --type 'LOADM"SPIES"\nEXEC\n'
 
 check: $(GAMEFILES)
@@ -109,7 +119,7 @@ check: $(GAMEFILES)
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
-	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN $(SD)/SPIESSAD.BIN
+	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN $(SD)/SPIESSAD.BIN $(SD)/SPIESTTL.BIN
 	nice -n 19 python3 tests/check.py
 
 clean:

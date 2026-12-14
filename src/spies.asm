@@ -68,6 +68,8 @@ OVL3_ORG        equ     $C000           ; GAME OVER and the best score
 OVL3_HI         equ     OVL2_BASE       ; ... (SPIESOVR.BIN): assembled out
 OVL3_STEP       equ     OVL2_BASE+3     ; ... of the way, run where
 OVL3_OVER       equ     OVL2_BASE+6     ; ... SPIESBEG does (see go_ld)
+TTL_SIG         equ     $5C00           ; the title (SPIESTTL.BIN): its loader's
+TTL_ENTRY       equ     CODE            ; ... signature, its flag; its start
 GUT_ORG         equ     $D400           ; the start (run once, in the gutter):
 GUT_RUN         equ     OVL_BASE        ; ... assembled out of the way
 INT_ORG         equ     $C200           ; the intro (SPIESINT.BIN): assembled
@@ -4319,8 +4321,8 @@ nb_b2:          staa    0,x
                 ldd     #VT0
                 std     vt
                 std     vt_to
-                std     bs_vmax         ; (the bass's tempo: from the top)
-                ldab    #16
+                std     bs_vmax         ; (the bass's tempo: from the top; its
+                ldab    #16             ; ... line from its start: place_secrets)
                 stab    bg_rate
                 ldaa    #1
                 staa    first
@@ -6769,7 +6771,9 @@ vm_b2:          ldx     sp_s
 ; distance two a floor apart and one to the other side (simulated over
 ; thousands of games: evenest spread, still varied); on each, a door at
 ; random made orange-red
-place_secrets:  jsr     mix_seed
+place_secrets:  clr     bg_line         ; (a new building: the bass line from
+                clr     bg_line+1       ; ... its start, fresh)
+                jsr     mix_seed
 ps_seeded:                              ; (tests set the seed here: the
                                         ; ... layout then theirs, whatever
                                         ; ... the timer)
@@ -7244,9 +7248,19 @@ psc_ov:         dec     sc_t            ; (GAME OVER a while, or SPACE:
                 bne     psc_ng
                 clc
                 rts
-psc_ng:         ldaa    #1              ; (over: a new game)
+psc_ng:         sei                     ; (over: the title, over our main
+                ldaa    TCSR            ; ... segment: our frame tick off first,
+                anda    #~TCSR_EOCI&$FF ; ... its handler about to be loaded over;
+                staa    TCSR            ; ... not there: a new game, the tick on)
+                ldd     #s_ttl2
+                jsr     file_ld
+                bcs     png_f1
+                jmp     TTL_ENTRY
+png_f1:         jsr     frame_init
+                ldaa    #1
                 sec
                 rts
+s_ttl2:         fcc     "SPIESTTL"
 
 
 ; ov_over: GAME OVER, big, mid-view (a sad sound), a while, then a new
@@ -8136,6 +8150,20 @@ bn_as2:         fcb     15, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
 start:          sei
                 lds     #STACK_TOP
                 jsr     gfx_init
+                ldd     TTL_SIG         ; (the title just been: its loader's
+                subd    #'T'*256+'T'    ; ... signature there, its flag set:
+                bne     st_ttl          ; ... once; else the title first)
+                ldaa    TTL_SIG+2
+                cmpa    #'L'
+                bne     st_ttl
+                tst     TTL_SIG+3
+                bne     st_t1
+st_ttl:         ldd     #s_ttl          ; (SPIESTTL.BIN: over our main segment;
+                jsr     file_ld         ; ... not there: on without it)
+                bcs     st_t2
+                jmp     TTL_ENTRY
+st_t1:          clr     TTL_SIG+3
+st_t2:
                 clra                    ; (the best: SPIES.HI's, if it's
                 clrb                    ; ... there; else none yet)
                 std     hi
@@ -8199,6 +8227,7 @@ ci_b1:          ldx     c_src
                 ldaa    #4
                 staa    spd
                 jmp     start2
+s_ttl:          fcc     "SPIESTTL"
 s_labels:       fcc     "SCORE   HI-SCORE   BLDG  LIVES"
                 fcb     0
                 if      *>OVL_BASE+$300
