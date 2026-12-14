@@ -1495,8 +1495,11 @@ sbf_r:          rts
 ; spies_move: each enemy: a jump or a duck under way, or now and then
 ; begun; else a pixel along its stretch every second update (turning at
 ; its ends); its pose; and it fires when its time comes (a shot free)
-JUMP_T          equ     20              ; (updates of a jump: up 12 lines)
-JUMP_H          equ     12
+JUMP_T          equ     20              ; (updates of a jump: up 12 lines (a
+JUMP_H          equ     12              ; ... figure's top then the doors' top:
+                                        ; ... its drawing's limit), quickly, and
+                                        ; ... a hang there: clear of a low shot
+                                        ; ... (10 up) 11 updates of its 20)
 AIM_HOLD        equ     10              ; (updates it stays after it fires)
 spies_move:     tst     safe_t          ; (our floor free of enemies a while)
                 beq     smv_s0
@@ -2995,8 +2998,9 @@ sf_src:         ldaa    sp_l
                 std     sp_s
                 ldx     sp_s
                 rts
-jumptab:        fcb     0, 2, 4, 6, 8, 9, 10, 11, 12, 12, 12, 12, 12, 11, 10, 9
-                fcb     8, 6, 4, 2, 0
+jumptab:        fcb     0, 2, 4, 6, 8, 10, 11, 12, 12, 12, 12, 12, 12, 12, 11, 10
+                fcb     8, 6, 4, 2, 0           ; (2 lines a step at most: a figure's
+                                                ; ... drawing clears 2 left lines)
 
 ; shots_draw: each shot: sh_new 0: its old place given the background;
 ; 1: its new drawn (4 white pixels, 2 lines, over its floor's door line)
