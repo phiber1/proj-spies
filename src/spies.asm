@@ -7536,6 +7536,29 @@ im_b1:          ldaa    in_l
                 beq     im_up           ; ... then the hatch: the frame
                 jsr     frame_init      ; ... tick on, as the music leaves
                 clr     in_next         ; ... it)
+                ldaa    #TXT_ORANGE     ; ENTERING BUILDING n..., big, in
+                staa    txt_col         ; ... the sky
+                ldx     #TXT_AT(BAR+50,5)
+                ldd     #int_ent
+                jsr     txt_str2
+                ldaa    lvl             ; (n: its digits)
+                clrb
+ie_b1:          cmpa    #10
+                bcs     ie_f1
+                suba    #10
+                incb
+                bra     ie_b1
+ie_f1:          psha
+                tstb
+                beq     ie_f2
+                tba
+                adda    #'0'
+                jsr     txt_char2
+ie_f2:          pula
+                adda    #'0'
+                jsr     txt_char2
+                ldd     #int_dots
+                jsr     txt_str2
                 ldaa    #INT_X0
                 staa    in_x
                 clr     in_pose
@@ -8058,6 +8081,10 @@ int_stars:      fcb     6, 2, $30       ; (line, byte, its bits: none where
                 fcb     72, 21, $40
                 fcb     100, 28, $C0
                 fcb     95, 3, $C0
+                fcb     0
+int_ent:        fcc     "ENTERING BUILDING "
+                fcb     0
+int_dots:       fcc     "..."
                 fcb     0
 int_zero:       fcb     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 #include "intro_art.inc"
