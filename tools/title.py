@@ -136,7 +136,7 @@ def text(s, y0, sx, sy, gap):
                 if ch == 'X':
                     for dy in range(sy):
                         for dx in range(sx): pix.append((x + gx * sx + dx, y0 + gy * sy + dy))
-        GLYPHS.append((pix, x + len(g[0]) * sx / 2))
+        GLYPHS.append((pix, x + len(g[0]) * sx / 2, c))
         x += len(g[0]) * sx + gap
 def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=8):
     """the title in the building's perspective: each line scaled about the vanishing line (narrower
@@ -145,8 +145,8 @@ def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=8):
     then the faces"""
     def sc(y): return s_top + (s_bot - s_top) * (y - y_top) / max(1, y_bot - y_top)
     warped = set()
-    for pix, cx in GLYPHS:
-        rigid = abs(cx - VPX) <= head_on
+    for pix, cx, ch in GLYPHS:
+        rigid = abs(cx - VPX) <= head_on or ch == 'I'   # (an I's bar is too thin to lean: it'd jog)
         for x, y in pix:
             if rigid:
                 warped.add((x + round((cx - VPX) * (sc(y) - 1)), y))
