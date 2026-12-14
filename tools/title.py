@@ -68,7 +68,7 @@ def span(y):
         if y >= top: best = (xl, xr)
     return best
 rnd = random.Random(7)
-SPY_AT = {(1, 1), (4, 3), (7, 1)}                            # spies at lit windows: low, and two
+SPY_AT = {(1, 1)}                                            # a spy at a lit window (just one: Mark)
                                                              # ... higher up (there just a dark dot)
 PITCH = 68 / 5                                               # one grid of window columns
 for ri, wy in enumerate(row_lines(58)):
