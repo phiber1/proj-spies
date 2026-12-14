@@ -8053,7 +8053,7 @@ in_w:           fcb     0
                 org     BSS_USED
 #include "sndbg.asm"
 ; the line: D minor, about 112 a minute (faster lower down): D, D-D, A, G | D, D-D, F, E;
-; D, D-D, A, C | B flat, A, G, A; a bar's rest, near enough
+; D, D-D, A, C | B flat, A, G, A; round again, no rest
 bass_line:
                 fcb     32
                 fdb     bn_d2
@@ -8091,8 +8091,8 @@ bass_line:
                 fdb     bn_a2
                 fcb     32
                 fdb     bn_g2
-                fcb     127             ; (the last: a bar's rest after)
-                fdb     bn_a2
+                fcb     32              ; (the last: a quarter, then round
+                fdb     bn_a2           ; ... again at once, no rest)
                 fcb     0
 bn_d2:          fcb     15, SND_TONE|SND_PWM   ; (D2, plucked: cut short by
                 fdb     6097, 0              ; ... the next note when it
