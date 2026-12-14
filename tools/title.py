@@ -147,9 +147,11 @@ def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=8):
     warped = set()
     for pix, cx, ch in GLYPHS:
         rigid = abs(cx - VPX) <= head_on or ch == 'I'   # (an I's bar is too thin to lean: it'd jog)
+        ymid = (min(p[1] for p in pix) + max(p[1] for p in pix)) / 2
+        shift = round((cx - VPX) * (sc(ymid) - 1))     # (one shift for the whole letter)
         for x, y in pix:
             if rigid:
-                warped.add((x + round((cx - VPX) * (sc(y) - 1)), y))
+                warped.add((x + shift, y))
             else:
                 x0 = VPX + (x - VPX) * sc(y); x1 = VPX + (x + 1 - VPX) * sc(y)
                 for xx in range(math.floor(x0 + 0.5), max(math.floor(x0 + 0.5) + 1, math.floor(x1 + 0.5))):
