@@ -87,7 +87,7 @@ for ri, wy in enumerate(row_lines(58)):
         for yy in range(wy - h, wy):
             for xx in range(max(0, x0), min(W_, max(x0 + 1, x1))):
                 img[yy][xx] = (O if on else mix(xx, yy, K, B, 0.2))
-        if spy and (x1 - x0 < 5 or h < 6):                   # (small, up high: a dark dot)
+        if spy and (ri, k) != (1, 1):                        # (up high: just a dark dot)
             cx = (x0 + x1) // 2
             for yy in range(wy - h, wy - 1):
                 img[yy][cx] = K
