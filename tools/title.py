@@ -125,6 +125,8 @@ FONT = {
  'P': ["XXXX.","X...X","X...X","XXXX.","X....","X....","X...."],
 }
 import math
+FACE_NUDGE = {4: (18, 1)}                  # RISE's I: its face from the bar's middle (line 18)
+                                           # ... down one pixel right (Mark's touch; sides as they were)
 GLYPHS = []                                # each letter: (its pixels, its center x)
 def text(s, y0, sx, sy, gap):
     w = sum(len(FONT[c][0]) * sx + gap for c in s) - gap
@@ -144,18 +146,22 @@ def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=12):
     filling the span it maps to (no holes); then the sides (down and in toward the vanishing point),
     then the faces"""
     def sc(y): return s_top + (s_bot - s_top) * (y - y_top) / max(1, y_bot - y_top)
-    warped = set()
-    for pix, cx, ch in GLYPHS:
+    warped = set(); faces = []
+    for gi, (pix, cx, ch) in enumerate(GLYPHS):
+        mine = set()
         rigid = abs(cx - VPX) <= head_on
         ymid = (min(p[1] for p in pix) + max(p[1] for p in pix)) / 2
         shift = round((cx - VPX) * (sc(ymid) - 1))     # (one shift for the whole letter)
         for x, y in pix:
             if rigid:
-                warped.add((x + shift, y))
+                mine.add((x + shift, y))
             else:
                 x0 = VPX + (x - VPX) * sc(y); x1 = VPX + (x + 1 - VPX) * sc(y)
                 for xx in range(math.floor(x0 + 0.5), max(math.floor(x0 + 0.5) + 1, math.floor(x1 + 0.5))):
-                    warped.add((xx, y))
+                    mine.add((xx, y))
+        warped |= mine
+        nudge = FACE_NUDGE.get(gi)                     # (a hand touch: part of a face moved)
+        faces += [(x + (nudge[1] if nudge and y >= nudge[0] else 0), y) for x, y in mine]
     warped = [(x, y) for x, y in warped if 0 <= x < W_]
     for k in range(8, 0, -1):              # (in half-line steps: no gaps where the lean jumps)
         d = k / 2
@@ -164,7 +170,8 @@ def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=12):
             for xx in range(min(0, ox), max(0, ox) + 1) if abs(ox) > 1 else (ox,):
                 if 0 <= px + xx < W_ and 0 <= py + oy < H_ and (xx == ox or True):
                     img[py + oy][px + xx] = O if img[py + oy][px + xx] != Wh else Wh
-    for px, py in warped: img[py][px] = Wh
+    for px, py in faces:
+        if 0 <= px < W_: img[py][px] = Wh
 text("HI-RISE", 8, 2, 3, 3)
 text("SPIES", 34, 3, 3, 4)
 draw_title(8, 54)
