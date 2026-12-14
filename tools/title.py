@@ -125,7 +125,7 @@ FONT = {
  'P': ["XXXX.","X...X","X...X","XXXX.","X....","X....","X...."],
 }
 import math
-FACE_NUDGE = {4: (18, 1)}                  # RISE's I: its face from the bar's middle (line 18)
+FACE_NUDGE = {4: (17, 1)}                  # RISE's I: its face from the bar's middle (line 17)
                                            # ... down one pixel right (Mark's touch; sides as they were)
 GLYPHS = []                                # each letter: (its pixels, its center x)
 def text(s, y0, sx, sy, gap):
