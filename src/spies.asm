@@ -7464,7 +7464,8 @@ hi_buf:         fcb     0, 0, 0, 0, 0, 0
 ; hatch, it opens, we drop through, it shuts.  The view scrolls down to
 ; the game's start (us in the top floor's hall, under the hatch; the
 ; center car waiting at the top for us); dum, dum, dum-dum.  SPACE (or
-; any key in the music): straight to the start
+; any key in the music): straight to the start.  A building after the
+; first: from us on its roof (no music, no helicopter), to the hatch
 INT_ROOF        equ     HB_TOP-8        ; the roof's first line (the view at 0)
 INT_HOVER       equ     25              ; the helicopter's top line, hovering
 INT_ROPE0       equ     INT_HOVER+28    ; its line: from under it to just
@@ -7530,6 +7531,18 @@ im_b1:          ldaa    in_l
                 ldaa    in_l
                 cmpa    #10+2*INT_MOON_H
                 bne     im_b1
+                ldaa    lvl             ; (a building after the first: we're
+                deca                    ; ... on its roof already, a moment;
+                beq     im_up           ; ... then the hatch: the frame
+                jsr     frame_init      ; ... tick on, as the music leaves
+                clr     in_next         ; ... it)
+                ldaa    #INT_X0
+                staa    in_x
+                clr     in_pose
+                jsr     in_walk
+                ldaa    #30
+                jsr     in_pause
+                jmp     iw_b1
 im_up:          jsr     in_wait         ; (the keys let go first: one down
                 tst     joy             ; ... would stop the music)
                 bne     im_up
