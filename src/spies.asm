@@ -55,6 +55,7 @@
 
 #define GFX_MODE GFX_ARTIFACT
 #define SND_PW 1                        /* pulse-width tones: the bass */
+#define SDM_HOLD 1                      /* the sting: no key stops it */
 #include "layout.inc"
 
 BAR             equ     16              ; the bar's lines at the top
@@ -1640,7 +1641,7 @@ sm_a1:          tst     S_DT,x          ; (aiming, standing: our shot coming
                 ldx     sp_rec          ; ... a jump (the aim waits for it))
                 tst     S_JT,x
                 beq     sm_a1c
-                jmp     smv_pose
+                bra     smv_pose
 sm_a1c:         tst     S_DT,x          ; (crouching: it stays down through
                 beq     sm_a2           ; ... the aim)
                 ldaa    S_FT,x
@@ -1664,7 +1665,7 @@ sm_a3:          tst     S_FT,x          ; (done: the next time, the level's
                 addb    d_aim
                 ldx     sp_rec
                 stab    S_FT,x
-sm_a4:          jmp     smv_pose
+sm_a4:          bra     smv_pose
 sm_norm:        dec     S_FT,x
 smv_f1:         tst     S_DT,x
                 beq     smv_f2
@@ -2484,7 +2485,7 @@ spy_draw:       ldx     sp_rec
                 bne     spd_alive
                 ldd     #$4000
                 std     sp_nt
-                jmp     spd_go
+                bra     spd_go
 spd_alive:
                 ldab    S_JT,x          ; (its jump's height)
                 ldx     #jumptab
@@ -2525,7 +2526,7 @@ spd_go:         inc     sp_drew         ; (it draws: noted, for neighbors)
 sg_f0:          ldd     sp_nt           ; ... the building), 3 bytes at ob
                 subd    S_OT,x
                 bne     sg_f1
-                jmp     sg_col
+                bra     sg_col
 sg_f1:          std     sp_v            ; (d: the move on the screen)
                 bmi     sg_up
                 subd    #SPY_H
@@ -3168,7 +3169,7 @@ pn_lt:          ldx     #cars+CREC
 pn_f1:          cmpa    #80
                 bls     pn_set
 pn_f2:          ldx     #cars+2*CREC
-pn_set:         jmp     p_set
+pn_set:         bra     p_set
 
 ; car0_at: p_cfl, p_rem: our car's floor and its lines past it
 car0_at:        pshx
@@ -3376,11 +3377,11 @@ pmf_f3:         tst     pm_fire         ; (fire: standing or crouching)
                 bcc     pmf_f4
                 ldaa    #P_ST_T
                 staa    p_st
-                jmp     pm_pose
+                bra     pm_pose
 pmf_f4:         ldx     #plr
                 tst     S_DT,x
                 beq     pmf_f5
-                jmp     pm_pose
+                bra     pm_pose
 pmf_f5:         ldab    joy             ; (W: a jump: up, or that way; just
                 bitb    #J_UP           ; ... stood up, W let go first)
                 beq     pmf_f6
@@ -3404,7 +3405,7 @@ pmf_j1:         bitb    #J_RIGHT
                 staa    S_DIR,x
 pmf_j2:         staa    p_jx
                 jsr     p_stand
-                jmp     pm_end
+                bra     pm_end
 pmf_f6:         bitb    #J_LEFT|J_RIGHT ; (A, S: a pixel that way)
                 beq     pm_pose
                 ldaa    #$FF
@@ -3423,13 +3424,13 @@ pmf_w1:         staa    S_DIR,x
                 ldaa    p_mode
                 cmpa    #2
                 beq     pmf_we
-                jmp     pm_pose
-pmf_we:         jmp     pm_end
+                bra     pm_pose
+pmf_we:         bra     pm_end
 pmf_w3:         ldaa    plr+S_X
                 cmpa    p_rx            ; (there: in it; walking still, out
                 bne     pm_pose         ; ... the other side next)
                 jsr     p_into
-                jmp     pm_end
+                bra     pm_end
 pm_pose:        ldx     #plr            ; our pose: shooting (standing 3,
                 tst     p_st            ; ... crouching 5, +1 left);
                 beq     po_f1           ; ... crouching 2; walking 0, 1
@@ -4199,6 +4200,10 @@ bsl_r:          rts
 bs_key:         fcb     $02
 bs_off:         fcb     0
 bs_vmax:        fdb     VT0
+bn_c2:          fcb     21, SND_TONE|SND_PWM   ; (C2, the death's last note:
+                fdb     6841, 0              ; ... plucked, rung out slower)
+                fcb     128, -4
+                fcb     0
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
 ; there: a new game at once)
@@ -4627,7 +4632,7 @@ pj_sh:          jsr     p_carhere       ; (the car at our floor: into it,
                 bcc     pj_cf           ; ... the jump going on, straight)
                 clr     p_jx
                 jmp     p_toroof
-pj_cf:          jmp     p_cabfall
+pj_cf:          bra     p_cabfall
 pj_nb:          bsr     p_clear         ; (the car above our jump: across)
                 bcs     pj_f1
                 ldaa    p_ox            ; (the car in the way: the edge)
@@ -4837,10 +4842,10 @@ pfl_dead:       bsr     p_dying
 ; back worked out (a fall's, when it began), a moment's wait (a collapse
 ; and a blink, or a fall's end and a blink), the car we're in or on
 ; staying
-DIE_T           equ     16              ; (updates dead (0.5 s): doubled over,
-DIE_F1          equ     DIE_T-6         ; ... then slumped; then the music of
-                                        ; ... it (SPIESSAD's, over the slumped
-                                        ; ... figure), then back)
+DIE_T           equ     51              ; (updates dead (1.7 s): doubled over,
+DIE_F1          equ     DIE_T-6         ; ... then slumped, its music playing
+                                        ; ... (die_line, plucked, the bass's
+                                        ; ... line put aside); then back)
 SAFE_T          equ     90              ; (updates our floor's free of enemies)
 p_die:          ldaa    p_fall
                 cmpa    #2
@@ -4874,12 +4879,15 @@ pdi_f1:         ldaa    #2
                 addd    #CAR_H-2-32
                 std     plr+S_ROW
                 clr     plr+S_OK
-pdi_f2:         jmp     snd_stop        ; (silent: its music comes after,
-pdi_r:          rts                     ; ... in sine)
+pdi_f2:         ldx     #die_line       ; (its music, at once: the bass's
+                jsr     bg_start        ; ... player's, in its place)
+                jmp     snd_stop
+pdi_r:          rts
 
 ; p_dying: dead, the wait: doubled over, then slumped (die_art; player_draw
 ; draws it), lying there (in a car too); then back
-p_dying:        dec     p_dtime
+p_dying:        jsr     bg_frame        ; (its music: the bass off or on)
+                dec     p_dtime
                 bne     pdy_r
                 jmp     p_regen
 pdy_r:          rts
@@ -4962,8 +4970,8 @@ p_regen:        tst     lives           ; (none in reserve: the game's over)
                 jmp     g_over
 prg_l1:         dec     lives
                 inc     st_d
-                ldd     #s_sad          ; (the motif, in sine: SPIESSAD's
-                jsr     art_run         ; ... first)
+                clr     bg_line         ; (the bass again, from its start)
+                clr     bg_line+1
                 tst     p_dic           ; (a car we died in: it goes on,
                 beq     prg_f1          ; ... empty)
                 clr     p_dic
@@ -6638,17 +6646,17 @@ pmk_f0a:        tsta
                 ldd     #0
 pm_f1:          subd    #VIEW
                 bcs     pmx2
-                jmp     pm_nx
+                bra     pm_nx
 pmx2:           ; (below the view)
                 addd    #VIEW
                 stab    pr_a
                 ldd     pr_t            ; (hi: no lower than the view's)
                 addd    #CAR_H
                 bpl     pmx3
-                jmp     pm_nx
+                bra     pm_nx
 pmx3:
                 bne     pmx4
-                jmp     pm_nx
+                bra     pm_nx
 pmx4:
                 std     pr_v
                 subd    #VIEW
@@ -7773,8 +7781,11 @@ isc_b1:         jsr     in_wait
                 bne     isc_b1
                 ldaa    #10
                 jsr     in_pause
-                ldx     #tune_sting     ; dum, dum, dum-dum
-                jmp     sdm_play
+                inc     sdm_hold        ; dum, dum, dum-dum (whole: keys
+                ldx     #tune_sting     ; ... pressed still from the last
+                jsr     sdm_play        ; ... building don't cut it short)
+                clr     sdm_hold
+                rts
 
 ; in_skip: SPACE: straight to the start (the screen all anew)
 in_skip:        lds     in_sp
@@ -8225,6 +8236,24 @@ bn_as2:         fcb     15, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
                 fdb     3842, 0              ; ... the next note when it
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
+; die_line: a life lost: the respawn's motif (tunes/respawn.tun), its
+; lower voice an octave down, plucked: the fall, then doo, doo-doo, dooo
+; (down a step to C).  Its last note long: we're back before the line's
+; end (DIE_T), so no end mark
+die_line:       fcb     8
+                fdb     bn_a2
+                fcb     8
+                fdb     bn_f2
+                fcb     8
+                fdb     bn_d2
+                fcb     18
+                fdb     bn_d2
+                fcb     9
+                fdb     bn_d2
+                fcb     9
+                fdb     bn_d2
+                fcb     127
+                fdb     bn_c2
                 if      *>BSS_END
                 error   "the bass's past BSS_END"
                 endif
