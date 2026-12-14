@@ -8,19 +8,19 @@
 # (bar 4: four chords, short-long, short-long; its G sharp 265 and A 485
 # for 250 and 500: the tritone's loop fits that pair in a quarter of the
 # data, the beat the same)
+# (the first three bars, in units of 250 ms (Mark): doo 2, doo 1, doo 3;
+# doo 2, doo 1, doo 1, doo 3.5, a half unit's breath)
 vol 1.6
 D3 A3     500
--          80
 D3 A3     250
-C3 C4     700
+C3 C4     750
 D3 A3     500
--          80
 D3 A3     250
 vol 1.15
-C3 G4     700
+C3 G4     250
 vol 1.6
-D3 A3    1000
--         150
+D3 A3     875
+-         125
 D3 D4     250
 vol 1.15
 D3 A4     500
