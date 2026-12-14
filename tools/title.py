@@ -175,6 +175,16 @@ def draw_title(y_top, y_bot, s_top=0.85, s_bot=1.15, head_on=12):
 text("HI-RISE", 8, 2, 3, 3)
 text("SPIES", 34, 3, 3, 4)
 draw_title(8, 54)
+# the maker's mark, tiny and unassuming: AN ABENE GAME, the engine's 3x5 font, in blue, flush right in
+# the black band at the very bottom (lines 187-191)
+SMALL = {'A': ".#. #.# ### #.# #.#", 'N': "##. #.# #.# #.# #.#", 'B': "##. #.# ##. #.# ##.",
+         'E': "### #.. ##. #.. ###", 'G': ".## #.. #.# #.# .##", 'M': "#.# ### ### #.# #.#", ' ': "... ... ... ... ..."}
+MARK = "AN ABENE GAME"
+mx = W_ - 4 * len(MARK) + 1                  # (4 pixels a character: 3 and a gap; the last gap off the edge)
+for i, ch in enumerate(MARK):
+    for gy, row in enumerate(SMALL[ch].split()):
+        for gx, c in enumerate(row):
+            if c == '#': img[187 + gy][mx + 4 * i + gx] = B
 # pack: 4 artifact pixels a byte (2 bits each), 32 bytes a line
 scr = bytearray()
 for y in range(H_):
