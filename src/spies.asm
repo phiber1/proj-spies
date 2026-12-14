@@ -4458,6 +4458,49 @@ vd_one:         tsta                    ; (D: a line: on the view?)
                 staa    0,x
 vdo_r:          rts
 
+; gc_fl: A = g_open (its updates since, from 1): the barrier back at 4,
+; gone at 8, back at 12, gone for good at 16 (two flashes)
+gc_fl:          cmpa    #16
+                bcc     gc_r
+                inca
+                staa    g_open
+                bita    #3
+                bne     gc_r
+                anda    #4
+                beq     gc_f2
+                ldaa    #PAT_ST_SHUT-PAT_ST_OPEN
+gc_f2:          adda    #PAT_ST_OPEN
+; gc_pat: A = the street's pattern: its rows, and those in view drawn
+; again (only those: the cars and their cables kept, as a scroll does)
+gc_pat:         ldx     #hb_rows+HB_STREET
+                ldab    #ST_ROWS
+gc_b1:          staa    0,x
+                inx
+                decb
+                bne     gc_b1
+                jsr     pc_make         ; (the cars, their cables: as drawn)
+                ldab    #6
+                jsr     cab_make
+                ldd     #HB_STREET      ; (its first line on the view)
+                subd    vt
+                bmi     gc_f3
+                tsta                    ; (below the view: none)
+                bne     gc_r
+                cmpb    #VIEW
+                bcc     gc_r
+                ldaa    #VIEW           ; (from it: ST_ROWS, the view's
+                sba                     ; ... bottom first maybe)
+                cmpa    #ST_ROWS
+                bcs     gc_f4
+                ldaa    #ST_ROWS
+gc_f4:          jmp     draw_run
+gc_f3:          addd    #ST_ROWS        ; (above the view's top: the lines
+                ble     gc_r            ; ... from it, if any)
+                tba
+                clrb
+                jmp     draw_run
+gc_r:           rts
+
 ; g_check: every red door done and us on the ground floor (our row, a
 ; rider's in a car, within half a floor of its): the way down opens,
 ; with a sound: the street under the right shaft open (drawn anew), its
@@ -4492,28 +4535,6 @@ gc_f1:          subd    #GROUND_ROW-HB_FLOOR_H/2+1
                 ldx     #s_open
                 ldaa    #8
                 jmp     snd_play
-; gc_fl: A = g_open (its updates since, from 1): the barrier back at 4,
-; gone at 8, back at 12, gone for good at 16 (two flashes)
-gc_fl:          cmpa    #16
-                bcc     gc_r
-                inca
-                staa    g_open
-                bita    #3
-                bne     gc_r
-                anda    #4
-                beq     gc_f2
-                ldaa    #PAT_ST_SHUT-PAT_ST_OPEN
-gc_f2:          adda    #PAT_ST_OPEN
-; gc_pat: A = the street's pattern: its rows, all drawn again
-gc_pat:         ldx     #hb_rows+HB_STREET
-                ldab    #ST_ROWS
-gc_b1:          staa    0,x
-                inx
-                decb
-                bne     gc_b1
-                ldaa    #1
-                staa    first
-gc_r:           rts
 ; s_open: the way down open: a rumble going deeper (noise, slowing),
 ; then a rising minor arpeggio (A5 C6 E6 A6): like nothing else
 s_open:         fcb     20, SND_NOISE
