@@ -9,7 +9,7 @@
 # for 250 and 500: the tritone's loop fits that pair in a quarter of the
 # data, the beat the same)
 # (the first three bars, in units of 250 ms (Mark): doo 2, doo 1, doo 3;
-# doo 2, doo 1, doo 1, doo 3.5, a half unit's breath; each chord a 70 ms
+# doo 2, doo 1, doo 2 (a step down: C3+G3), doo 3.5, a half unit's breath; each chord a 70 ms
 # breath at its slot's end, so repeats are heard as two)
 vol 1.6
 D3 A3      430
@@ -22,10 +22,8 @@ D3 A3      430
 -           70
 D3 A3      180
 -           70
-vol 1.15
-C3 G4      180
--           70
-vol 1.6
+C3 G3      420
+-           80
 D3 A3      805
 -          195
 D3 D4     250
