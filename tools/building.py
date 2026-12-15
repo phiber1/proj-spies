@@ -331,10 +331,10 @@ def art():
     print("; spies_art.inc: made by tools/building.py art (the enemies' art, our")
     print("; death's, the building's rows: in the low segment)")
     print("spy_art:                         ; pose, shift, row: mask, art x 3")
-    for r in spy_art():
+    for r in spy_art(outline=True):     # (a black rim: as ours)
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("die_art:                         ; our death: doubled over, slumped (as spy_art)")
-    for r in spy_art(DIE, DIE_POSES):
+    for r in spy_art(DIE, DIE_POSES, outline=True):
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     rows = building()[2]
     assert not any(rows[:SKY])
@@ -448,7 +448,7 @@ def main():
     for r in spy_art(US, POSES[:7], outline=True):  # (7-9, facing left: the game mirrors 0-2; a black rim)
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("edie_art:                        ; an enemy shot, dying (as spy_art, pose 10, shift 0")
-    for r in spy_art(EDIE, ("flat",))[:16]:     # ... only: its x made a multiple of 4)
+    for r in spy_art(EDIE, ("flat",), outline=True)[:16]:     # ... only: its x made a multiple of 4)
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print(f"CAR_H           equ     {CAR_H}")
     print(f"SHAFT_B         equ     {SHAFT_L // 4}  ; (the shaft's first byte,")
