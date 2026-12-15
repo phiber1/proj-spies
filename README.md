@@ -12,12 +12,20 @@ expansion pack. You can also use the
 `--mcx32sd --8k`.
 
 Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESOVR.BIN`,
-`SPIESINT.BIN`, `SPIESSAD.BIN`, `SPIESTTL.BIN`, `SPIESMUS.BIN` and
-`SPIESART.BIN` (all in `release/`) on the SD card, then `RUNM"SPIES"`.
+`SPIESINT.BIN`, `SPIESSAD.BIN`, `SPIESTTL.BIN`, `SPIESMUS.BIN`,
+`SPIESART.BIN` and `SPIESARX.BIN` (all in `release/`) on the SD card,
+then `RUNM"SPIES"`.
+
+First, a color check: a block that should be orange. An NTSC MC-10 can
+power up with its artifact colors the other way round; if the block is
+blue, press C (it swaps), then SPACE. The whole game follows: its art,
+its doors, its words, the title's poster (until the power's off).
+
 The game loads the others itself: the title screen (a dusk poster, its own sine music; any key
 begins), a building's start (its red doors placed), the helicopter's
 arrival, its end, the game over and the high score and its music, the
-fanfare (two-voice sine music), and the enemies' art again after them.
+fanfare (two-voice sine music), and the enemies' art again after them
+(`SPIESARX.BIN`: the same, its colors swapped).
 The high score is kept in `SPIES.HI` on the card.
 
 ## The game

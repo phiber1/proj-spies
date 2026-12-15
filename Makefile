@@ -30,7 +30,7 @@ CPPFLAGS := -E -P -w -x assembler-with-cpp -I$(ENGINE)/engine -Ibuild -Isrc \
 ENGSRC   := $(wildcard $(ENGINE)/engine/*.asm $(ENGINE)/engine/*.inc)
 SD       := build/sd
 
-GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesovr.bin build/spiesint.bin build/spiessad.bin build/spiesttl.bin
+GAMEFILES := build/spies.bin build/spiesend.bin build/spiesbeg.bin build/spiesmus.bin build/spiesart.bin build/spiesarx.bin build/spiesovr.bin build/spiesint.bin build/spiessad.bin build/spiesttl.bin
 all: $(GAMEFILES)
 
 build:
@@ -98,6 +98,10 @@ build/spiesttl.p: build/spiesttl.s
 	cd build && asl -q -L -U spiesttl.s
 build/spiesttl.bin: build/spiesttl.p tools/split.py
 	python3 tools/split.py $< $@ 6000 4000-57FF 5C00-5CFF 6000-ADFF
+# the art's swapped copy (the colors the other way round: the title's
+# color check), reloaded instead when they are
+build/spiesarx.bin: build/spiesart.bin tools/colswap.py
+	python3 tools/colswap.py $< $@
 build/spiesart.bin: build/spies.p build/mus_syms.inc tools/split.py
 	python3 tools/split.py --partial $< $@ 0 `python3 tools/syms.py build/spies.lst range`
 
@@ -109,6 +113,7 @@ run: $(GAMEFILES)
 	cp build/spiesbeg.bin $(SD)/SPIESBEG.BIN
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
+	cp build/spiesarx.bin $(SD)/SPIESARX.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
 	cp build/spiesint.bin $(SD)/SPIESINT.BIN
 	cp build/spiessad.bin $(SD)/SPIESSAD.BIN
@@ -121,6 +126,7 @@ check: $(GAMEFILES)
 	cp build/spiesbeg.bin $(SD)/SPIESBEG.BIN
 	cp build/spiesmus.bin $(SD)/SPIESMUS.BIN
 	cp build/spiesart.bin $(SD)/SPIESART.BIN
+	cp build/spiesarx.bin $(SD)/SPIESARX.BIN
 	cp build/spiesovr.bin $(SD)/SPIESOVR.BIN
 	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN $(SD)/SPIESSAD.BIN $(SD)/SPIESTTL.BIN
 	nice -n 19 python3 tests/check.py
@@ -138,7 +144,7 @@ shots: $(GAMEFILES)
 # The release: a DEBUG=0 build of every file the card needs, and the
 # one-pager, in release/ (kept in the repository); then the debug build
 # back in build/
-RELFILES := SPIES SPIESEND SPIESBEG SPIESMUS SPIESART SPIESOVR SPIESINT SPIESSAD SPIESTTL
+RELFILES := SPIES SPIESEND SPIESBEG SPIESMUS SPIESART SPIESARX SPIESOVR SPIESINT SPIESSAD SPIESTTL
 release: docs/spies.pdf
 	$(MAKE) --no-print-directory DEBUG=0 all
 	mkdir -p release

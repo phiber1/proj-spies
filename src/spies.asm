@@ -231,6 +231,7 @@ sc_ph           rmb     1               ; the getaway: its phase, updates left
 sc_t            rmb     1
 ovl_pb          rmb     PB_SIZE         ; the overlay's load: the BIOS's block
 art_gone        rmb     1               ; the enemies' art under the fanfare
+c_orng          rmb     1               ; orange's bits (TXT_ORANGE; TXT_BLUE: the colors swapped)
 sg_sp           rmb     2               ; sg_draw: the art's place, a moment
 tl_st           rmb     3               ; the bonus tally: a step (BCD), the
 tl_lv           rmb     1               ; ... lives before, steps left, SPACE
@@ -1177,8 +1178,8 @@ dop_f1:         ldaa    ds_f
                 ldaa    #3              ; (a third open: silent, the bass
                                         ; ... line playing)
                 staa    ds_w
-                ldaa    #TXT_BLUE
-                staa    ds_c
+cp_1:           ldaa    #TXT_BLUE       ; (cp_*: the colors' bits, swapped
+                staa    ds_c            ; ... by the start if need be)
                 jmp     door_set
 
 ; doors_tick: each open door's time; up: closed (red if it's red, else
@@ -1210,10 +1211,10 @@ dtk_st:         stab    ds_w            ; (that width open)
                 ldaa    1,x
                 staa    ds_d
                 jsr     d_bit           ; (its color: red, or blue)
-                ldab    #TXT_BLUE
+cp_2:           ldab    #TXT_BLUE
                 anda    0,x
                 beq     dtk_f1
-                ldab    #TXT_ORANGE
+cp_3:           ldab    #TXT_ORANGE
 dtk_f1:         stab    ds_c
                 jsr     door_set
                 ldx     dp_l
@@ -1304,10 +1305,10 @@ dcl_b1:         tst     2,x
                 bne     dcl_b1
                 clr     ds_w            ; (none free: shut now)
                 jsr     d_bit
-                ldab    #TXT_BLUE
+cp_4:           ldab    #TXT_BLUE
                 anda    0,x
                 beq     dcl_f0
-                ldab    #TXT_ORANGE
+cp_5:           ldab    #TXT_ORANGE
 dcl_f0:         stab    ds_c
                 jmp     door_set
 dcl_f1:         ldaa    ds_f
@@ -3669,7 +3670,7 @@ pin_w:          stab    ds_w
                 staa    ds_f
                 ldaa    p_door
                 staa    ds_d
-                ldaa    #TXT_ORANGE
+cp_6:           ldaa    #TXT_ORANGE
                 staa    ds_c
                 jsr     door_set
 pin_r:          jmp     pm_end
@@ -6999,7 +7000,7 @@ pp_b2:          jsr     rnd             ; (one at random)
                 jsr     d_bit           ; (red: its bit, its fill)
                 oraa    0,x
                 staa    0,x
-                ldaa    #TXT_ORANGE
+                ldaa    c_orng
                 staa    ds_c
                 clr     ds_w
                 jsr     door_set
@@ -7150,7 +7151,7 @@ snw_f2:         pula
                 ldx     #TXT_AT(BAR+48,3)   ; (a black box round its two
                 ldd     #26*256+44          ; ... lines: 8 lines, 2 bytes each
                 jsr     box_clr             ; ... side; the bonus's after)
-                ldaa    #TXT_ORANGE     ; (orange: it shows on the building)
+                ldaa    c_orng          ; (orange: it shows on the building)
                 staa    txt_col
                 ldx     #TXT_AT(BAR+56,7)
                 ldd     #s_bld
@@ -7321,9 +7322,17 @@ psc_ng:         sei                     ; (over: the title, over our main
                 ldaa    TCSR            ; ... segment: our frame tick off first,
                 anda    #~TCSR_EOCI&$FF ; ... its handler about to be loaded over;
                 staa    TCSR            ; ... not there: a new game, the tick on)
+                ldab    #1              ; (the colors, for the title: 1 as
+                ldaa    c_orng          ; ... they are, 2 swapped; told after
+                cmpa    #TXT_BLUE       ; ... it's loaded, over our variables)
+                bne     png_f0
+                incb
+png_f0:         pshb
                 ldd     #s_ttl2
                 jsr     file_ld
+                pulb
                 bcs     png_f1
+                stab    TTL_SIG+4
                 jmp     TTL_ENTRY
 png_f1:         jsr     frame_init
                 ldaa    #1
@@ -7344,7 +7353,7 @@ ov_over:        jsr     hi_new          ; (a new best: saved)
                 ldx     #TXT_AT(BAR+58,9)   ; (a black box round it: 8 lines,
                 ldd     #13*256+26          ; ... 2 bytes, each side)
                 jsr     go_box
-                ldaa    #TXT_ORANGE
+                ldaa    c_orng
                 staa    txt_col
                 ldx     #TXT_AT(BAR+66,11)
                 ldd     #s_over
@@ -7520,7 +7529,23 @@ INT_HC          equ     10              ; the helicopter's first byte (of 12)
                 org     INT_ORG
                 phase   LOW_USED
 int_go:         sts     in_sp
-                ldaa    frame_count
+                ldaa    c_orng          ; (the colors swapped (the title's
+                cmpa    #TXT_BLUE       ; ... check): our art's and the stars'
+                bne     ig_f2           ; ... too)
+                ldx     #int_heli
+ig_b1:          jsr     ig_sw
+                inx
+                cpx     #int_art_e
+                bne     ig_b1
+                ldx     #int_stars      ; (line, byte, its bits; 0: the end)
+ig_b2:          tst     0,x
+                beq     ig_f2
+                inx
+                inx
+                jsr     ig_sw
+                inx
+                bra     ig_b2
+ig_f2:          ldaa    frame_count
                 staa    in_next
                 ldaa    #1              ; (SPACE held now: no skip till it's
                 staa    in_prev         ; ... let go)
@@ -7577,7 +7602,7 @@ im_b1:          ldaa    in_l
                 beq     im_up           ; ... then the hatch: the frame
                 jsr     frame_init      ; ... tick on, as the music leaves
                 clr     in_next         ; ... it)
-                ldaa    #TXT_ORANGE     ; ENTERING BUILDING n..., big, in
+                ldaa    c_orng          ; ENTERING BUILDING n..., big, in
                 staa    txt_col         ; ... the sky
                 ldx     #TXT_AT(BAR+50,5)
                 ldd     #int_ent
@@ -7807,6 +7832,17 @@ in_skip:        lds     in_sp
                 std     vt_to
                 ldaa    #1
                 staa    first
+                rts
+
+; ig_sw: the byte at X, its pixels' two bits swapped (orange, blue)
+ig_sw:          ldaa    0,x
+                tab
+                anda    #$AA
+                lsra
+                andb    #$55
+                aslb
+                aba
+                staa    0,x
                 rts
 
 ; in_pause: A = updates: waited
@@ -8132,6 +8168,7 @@ int_dots:       fcc     "..."
                 fcb     0
 int_zero:       fcb     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 #include "intro_art.inc"
+int_art_e:                              ; (the art's end: swapped, if need be)
 #include "intro_tun.inc"                ; (and the sting: their notes shared)
 in_sp:          fdb     0               ; (its variables: here)
 in_s:           fdb     0
@@ -8295,7 +8332,16 @@ st_ttl:         ldd     #s_ttl          ; (SPIESTTL.BIN: over our main segment;
                 bcs     st_t2
                 jmp     TTL_ENTRY
 st_t1:          clr     TTL_SIG+3
-st_t2:
+                ldaa    #TXT_ORANGE     ; (the colors: as the title's check
+                staa    c_orng          ; ... found them: 2, swapped)
+                ldab    TTL_SIG+4
+                cmpb    #2
+                bne     st_t2
+                jsr     cs_all
+                bra     st_t3
+st_t2:          ldaa    #TXT_ORANGE     ; (no title: as they are)
+                staa    c_orng
+st_t3:
                 clra                    ; (the best: SPIES.HI's, if it's
                 clrb                    ; ... there; else none yet)
                 std     hi
@@ -8333,7 +8379,7 @@ st_f1:                                  ; ... makes them)
                 staa    tick            ; ... cars' waits the same every time)
                 staa    art_gone        ; (the enemies' art: as loaded)
                 jsr     new_game0       ; (the score, the lives)
-                ldaa    #TXT_ORANGE     ; (the bar's labels; under them,
+                ldaa    c_orng          ; (the bar's labels; under them,
                 staa    txt_col         ; ... bar_show's numbers)
                 ldx     #TXT_AT(2,1)
                 ldd     #s_labels
@@ -8359,6 +8405,50 @@ ci_b1:          ldx     c_src
                 ldaa    #4
                 staa    spd
                 jmp     start2
+; cs_all: the colors swapped (the title's check: this machine's artifact
+; colors the other way round): every pixel's two bits swapped (10 orange,
+; 01 blue; 11, 00 as they are: masks too) in the art and the patterns,
+; the colors' bits in the code (cp_*) and the variable for the overlays
+; (c_orng), and the art's reload from its swapped copy (SPIESARX.BIN)
+cs_all:         ldaa    #TXT_BLUE
+                staa    c_orng
+                ldx     #csw_list
+csa_b1:         stx     c_src
+                ldd     2,x             ; (a stretch: from, to (past))
+                std     sp_d
+                ldx     0,x
+                beq     csa_r
+csa_b2:         ldaa    0,x
+                tab
+                anda    #$AA
+                lsra
+                andb    #$55
+                aslb
+                aba
+                staa    0,x
+                inx
+                cpx     sp_d
+                bne     csa_b2
+                ldx     c_src
+                inx
+                inx
+                inx
+                inx
+                bra     csa_b1
+csa_r:          ldaa    #'X'            ; ("SPIESARX")
+                staa    s_art+7
+                rts
+csw_list:       fdb     hb_pats, hb_floor       ; (the line patterns)
+                fdb     us_art, car_tab         ; (ours, the car's walls)
+                fdb     car_art, hb_pp          ; (the riders, the van)
+                fdb     spy_art, art_end        ; (the enemies')
+                fdb     cp_1+1, cp_1+2
+                fdb     cp_2+1, cp_2+2
+                fdb     cp_3+1, cp_3+2
+                fdb     cp_4+1, cp_4+2
+                fdb     cp_5+1, cp_5+2
+                fdb     cp_6+1, cp_6+2
+                fdb     0
 s_ttl:          fcc     "SPIESTTL"
 s_labels:       fcc     "SCORE   HI-SCORE   BLDG  LIVES"
                 fcb     0
