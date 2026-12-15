@@ -43,7 +43,7 @@
   li::before { content: ""; position: absolute; left: 1px; top: 0.52em; width: 6px; height: 6px; background: var(--dusk); border: 1px solid #a8602e; transform: rotate(45deg); }
   .keys { width: 100%; border-collapse: collapse; margin-top: 2px; }
   .keys td { padding: 3px 6px 3px 0; vertical-align: top; }
-  .keys td:first-child { white-space: nowrap; font-weight: 700; width: 1.0in; }
+  .keys td:first-child { white-space: nowrap; font-weight: 700; width: 0.8in; }
   kbd {
     display: inline-block; min-width: 1.6em; padding: 0 4px; text-align: center;
     font: 700 8.4pt/1.5 "DejaVu Sans Mono", monospace; background: #fff;
@@ -78,7 +78,7 @@
   <div>
     <section class="box warm">
       <h2>The mission</h2>
-      <p>Night falls over the city... and somewhere in this tower, enemy agents of an evil foreign government are guarding stolen secrets behind its red doors. Send in Agent X! Work your way down, floor by floor, riding the elevators, dodging fire, crouching, jumping, shooting your way past enemy spies, and enter every red door to grab what's inside. Only when the last stolen secret has been recovered, can you slip out through the basement garage where your getaway van awaits. Then it's on to the next tower!</p>
+      <p>Night falls over the city... and somewhere in this tower, enemy agents of an evil foreign government are guarding stolen secrets behind its red doors. Send in Agent X!<br>Work your way down, floor by floor, riding the elevators, dodging fire, crouching, jumping, shooting your way past enemy spies, and enter every red door to grab what's inside. Only when the last stolen secret has been recovered, can you slip out through the basement garage where your getaway van awaits. Then it's on to the next tower!</p>
       <p>The fate of the free world is in your hands!</p>
     </section>
     <section>
@@ -90,11 +90,22 @@
       <h2>Controls</h2>
       <table class="keys">
         <tr><td><kbd>A</kbd> <kbd>S</kbd></td><td>Walk left and right. In an elevator: face that way, and step out at a floor.</td></tr>
-        <tr><td><kbd>W</kbd></td><td>Jump (with <kbd>A</kbd>/<kbd>S</kbd>: jump that way). At a red door's knob: go in. In an elevator: ride it up.</td></tr>
+        <tr><td><kbd>W</kbd></td><td>Jump up (with <kbd>A</kbd>/<kbd>S</kbd>: jump that way). At a red door's knob: go in. In an elevator: ride it up.</td></tr>
         <tr><td><kbd>Z</kbd></td><td>Crouch, and stay down: <kbd>A</kbd>/<kbd>S</kbd> turn you, <kbd>W</kbd> stands you up. In an elevator: ride it down.</td></tr>
         <tr><td><kbd>SPACE</kbd></td><td>Shoot (low, when crouching).</td></tr>
       </table>
       <p style="margin-top:5px">A joystick works too, through a PiKey-10 or an Alice Multiport (either port).</p>
+    </section>
+    <section>
+      <div class="box">
+        <h2 style="color:var(--sky)">Hints</h2>
+        <ul>
+          <li>Riding past a floor is safer than stopping on it.</li>
+          <li>A crouching spy fires low. Jump straight up, and let the shot pass beneath you.</li>
+          <li>Inside a red door, nothing can touch you.</li>
+          <li>Agent X and each enemy spy can have only three shots in flight at a time. Make yours count, and count theirs.</li>
+        </ul>
+      </div>
     </section>
   </div>
   <div>
@@ -111,8 +122,8 @@
       <h2>The elevators</h2>
       <ul>
         <li>Walk or jump into an elevator stopped at your floor. Left alone, it carries on its way after a pause.</li>
-        <li>The center elevator runs from the top down to the wide floors; one on each side takes you from there to the bottom.</li>
-        <li>With an elevator stopped a floor below, step onto its roof and ride it. Ride it all the way to the top and you're scrunched!</li>
+        <li>The center elevator runs from the top down to the wide floors; one on each side takes you from there to the bottom. I wouldn't stand under the center elevator if I were you.</li>
+        <li>With an elevator stopped a floor below, step onto its roof and ride it... but you can't control it. Ride it all the way to the top and you're scrunched!</li>
         <li>An empty shaft can be jumped across from close to its edge. Fall in, and it's a long way down.</li>
       </ul>
     </section>
@@ -124,17 +135,6 @@
         <tr><td>A tower cleared: 1,000 times its number</td><td>1,000 to 10,000</td></tr>
       </table>
       <p style="margin-top:5px">You start with two lives in reserve, and earn another at 10,000 points and every 5,000 after. The high score is kept on the SD card in <code>SPIES.HI</code>.</p>
-    </section>
-    <section>
-      <div class="box">
-        <h2 style="color:var(--sky)">Hints</h2>
-        <ul>
-          <li>Riding past a floor is safer than stopping on it.</li>
-          <li>A crouching spy fires low. Jump straight up, and let the shot pass beneath you.</li>
-          <li>Inside a red door, nothing can touch you.</li>
-          <li>Agent X and each enemy spy can have only three shots in flight at a time. Make yours count, and count theirs.</li>
-        </ul>
-      </div>
     </section>
   </div>
 </main>
