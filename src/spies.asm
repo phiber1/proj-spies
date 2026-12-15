@@ -55,6 +55,7 @@
 
 #define GFX_MODE GFX_ARTIFACT
 #define SND_PW 1                        /* pulse-width tones: the bass */
+#define SND_CLOCK 2                     /* effects stepped by the clock: an update, 2 frames */
 #define SDM_HOLD 1                      /* the sting: no key stops it */
 #include "layout.inc"
 
