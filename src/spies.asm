@@ -473,7 +473,7 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 bcs     lp_go
                 jsr     bar_show        ; (the bonus on the score, though)
                 jmp     lp_end
-lp_go:          ldd     vt              ; (the bass line, M: off, on; not
+lp_go:          ldd     vt              ; (the bass line; not
                 subd    #MAX_PLAY       ; ... once the view's gone down into
                 bls     lp_bs           ; ... the garage: the getaway's; as
                 ldx     bg_line         ; ... it goes down, every sound cut,
@@ -4169,24 +4169,10 @@ psc_f5:         jsr     0,x
 psc_new0:       jsr     new_bld
 psc_e:          jmp     pm_end
 
-; bass: the bass line under the play (sndbg.asm): M turns it off and
-; on; its tempo rises as we go down the building, by the deepest view
+; bass: the bass line under the play (sndbg.asm); its tempo rises as we go down the building, by the deepest view
 ; reached (bs_vmax: never back; new_bld starts it again at the top): from
 ; the line's own (about 112 a minute) to near half as fast again
-bass:           ldaa    #$FF-$20        ; (M: column 5, row 1)
-                staa    P1DAT
-                ldab    KBD
-                ldaa    #$FF
-                staa    P1DAT
-                andb    #$02            ; (0: down)
-                cmpb    bs_key
-                beq     bsl_f1
-                stab    bs_key          ; (pressed anew: off, or on; off,
-                bne     bsl_f1          ; ... a note ringing dies away)
-                com     bs_off
-bsl_f1:         tst     bs_off
-                bne     bsl_r
-                ldd     vt              ; (the deepest view yet: deeper,
+bass:           ldd     vt              ; (the deepest view yet: deeper,
                 subd    bs_vmax         ; ... the tempo anew: 16 + a 64th of
                 bls     bsl_f2          ; ... the rows below the top view,
                 ldd     vt              ; ... 16 .. 23)
@@ -4207,9 +4193,6 @@ bsl_f2:         ldx     bg_line         ; (on, not playing: from the start)
                 clrb
                 jsr     bg_start
 bsl_go:         jmp     bg_frame
-bsl_r:          rts
-bs_key:         fcb     $02
-bs_off:         fcb     0
 bs_vmax:        fdb     VT0
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
@@ -8197,8 +8180,7 @@ in_w:           fcb     0
 ; Loaded with the program after the variables (BSS_USED to BSS_END):
 ; the engine's background line (sndbg.asm), the bass line under the
 ; play: plucked notes (pulse-width decays), the sounds over it.  bass:
-; each update of play (not the scenes: the line picks up after); M turns
-; it off and on
+; each update of play (not the scenes: the line picks up after)
                 org     BSS_USED
 #include "sndbg.asm"
 ; the line: D minor, about 112 a minute (faster lower down): D, D-D, A, G | D, D-D, F, E;

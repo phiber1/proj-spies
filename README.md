@@ -77,8 +77,8 @@ reserve; with none left, the game's over (GAME OVER, to its own sine
 tune).
 
 **Sound:** square-wave effects; a plucked bass line under the play
-(the effects take over from it, and it comes back on the beat; **M**
-turns it off and on); sine music in two voices at the still moments
+(the effects take over from it, and it comes back on the beat; it
+quickens as you go down the building); sine music in two voices at the still moments
 (the title, the arrival, a building cleared, GAME OVER).
 
 **Score:** 100 an enemy, 500 a red door, and a bonus for each building
