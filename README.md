@@ -59,7 +59,7 @@ walking, ducking, jumping and shooting; and you.
 - The shafts go on down past the ground floor: a fall there is a long
   one.
 
-- The red doors: stand over one's knob and press W (no jump): the door
+- The red doors: stand in front of one and press W (no jump): the door
   opens and you go in, out of harm's way; two seconds later (or at once,
   with Z) you come back out and the door is blue, done. All of them are
   needed; then find your way out (the building has its secrets). Blue
