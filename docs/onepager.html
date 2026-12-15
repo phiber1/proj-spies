@@ -31,8 +31,8 @@
   figure img { width: 100%; display: block; image-rendering: pixelated; border: 2px solid #2a3470; }
   figcaption { font-size: 7.6pt; color: #b8bfe8; margin-top: 3px; text-align: center; }
 
-  main { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 0.28in; padding: 0.18in 0.5in 0.06in; }
-  section { margin-bottom: 0.12in; }
+  main { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 0.28in; padding: 0.14in 0.5in 0.04in; }
+  section { margin-bottom: 0.1in; }
   h2 {
     font: 800 11pt/1.2 "Noto Sans Display", "Noto Sans", sans-serif; letter-spacing: 0.04em;
     color: var(--red); text-transform: uppercase; margin: 0 0 5px;
@@ -63,7 +63,7 @@
 <header>
   <div class="tag">
     <div class="kicker">An Abene game for the TRS-80 MC-10</div>
-    <h1>HI-RISE SPIES: Ride the elevators down, recover<br>the stolen secrets, and make your getaway.</h1>
+    <h1>HI-RISE SPIES: Ride the elevators down,<br>recover the stolen secrets, and make your getaway.</h1>
     <p>A floor-by-floor game of espionage, reflexes and nerve, in the dead of night.</p>
   </div>
   <div class="strip">
@@ -78,11 +78,12 @@
   <div>
     <section class="box warm">
       <h2>The mission</h2>
-      <p>Night falls over the city... and somewhere in this tower, enemy agents of an evil foreign government are guarding stolen secrets behind its red doors. Send in Agent X! Work your way down, floor by floor, riding the elevators, dodging fire, crouching, jumping, shooting your way past enemy spies, and enter every red door to grab what's inside. Only when the last stolen secret has been recovered, can you slip out through the basement garage where your getaway van awaits. Then it's on to the next tower! The fate of the free world is in your hands!</p>
+      <p>Night falls over the city... and somewhere in this tower, enemy agents of an evil foreign government are guarding stolen secrets behind its red doors. Send in Agent X! Work your way down, floor by floor, riding the elevators, dodging fire, crouching, jumping, shooting your way past enemy spies, and enter every red door to grab what's inside. Only when the last stolen secret has been recovered, can you slip out through the basement garage where your getaway van awaits. Then it's on to the next tower!</p>
+      <p>The fate of the free world is in your hands!</p>
     </section>
     <section>
       <h2>Getting started</h2>
-      <p>Requires a TRS-80 MC-10 with the 8K internal RAM mod and the MCX32-SD card interface. Copy the nine <code>SPIES*.BIN</code> files to the SD card, then type <code>RUNM"SPIES"</code>. Or use the VMC10 for Linux emulator with <code>--mcx32sd --8k</code>.</p>
+      <p>Requires a TRS-80 MC-10 with the 8K internal RAM mod and the MCX32-SD card interface. Copy the nine <code>SPIES*.BIN</code> files to the SD card, then type <code>RUNM"SPIES"</code>. Or use a decent emulator.</p>
       <p>Press any key at the title screen to play. <kbd>SPACE</kbd> skips the arrival.</p>
     </section>
     <section>
@@ -93,7 +94,7 @@
         <tr><td><kbd>Z</kbd></td><td>Crouch, and stay down: <kbd>A</kbd>/<kbd>S</kbd> turn you, <kbd>W</kbd> stands you up. In an elevator: ride it down.</td></tr>
         <tr><td><kbd>SPACE</kbd></td><td>Shoot (low, when crouching).</td></tr>
       </table>
-      <p style="margin-top:5px">A joystick works too, through a PiKey-10.</p>
+      <p style="margin-top:5px">A joystick works too, through a PiKey-10 or an Alice Multiport (either port).</p>
     </section>
   </div>
   <div>
@@ -131,6 +132,7 @@
           <li>Riding past a floor is safer than stopping on it.</li>
           <li>A crouching spy fires low. Jump straight up, and let the shot pass beneath you.</li>
           <li>Inside a red door, nothing can touch you.</li>
+          <li>Agent X and each enemy spy can have only three shots in flight at a time. Make yours count, and count theirs.</li>
         </ul>
       </div>
     </section>
