@@ -208,21 +208,32 @@ def us(rows, crouched, left):
 US = {p: us(ENEMY[p], p.startswith(("duck", "dshoot")), p.endswith("l")) for p in POSES}
 
 
-def spy_art(art=ENEMY, poses=None):
+def spy_art(art=ENEMY, poses=None, outline=False):
     """each pose (POSES: 0 walk1, 1 walk2, 2 duck, 3 shoot right, 4 left,
     5 crouching right, 6 left; facing left: 7 walk1, 8 walk2, 9 duck), shift 0-3, row 0-15: over 12 pixels,
-    each byte's mask (11: the background stays) then its art"""
+    each byte's mask (11: the background stays) then its art.  outline: a
+    black rim round the figure (each empty pixel beside one of it, left,
+    right, above or below, in the 12): it shows on the blue doors, not on
+    the dark hall"""
     col = {"B": B, "O": O, "W": W}
     out = []
     for pose in poses or POSES:
         for sh in range(4):
-            for row in art[pose]:
-                m = [3] * 12
-                a = [0] * 12
+            g = [[None] * 12 for _ in art[pose]]
+            for r, row in enumerate(art[pose]):
                 for i, ch in enumerate(row):
                     if ch != ".":
-                        m[sh + i] = 0
-                        a[sh + i] = col[ch]
+                        g[r][sh + i] = col[ch]
+            if outline:
+                n = len(g)
+                rim = [(r, x) for r in range(n) for x in range(12) if g[r][x] is None and any(
+                    0 <= r + dr < n and 0 <= x + dx < 12 and g[r + dr][x + dx] is not None
+                    for dr, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)))]
+                for r, x in rim:
+                    g[r][x] = K
+            for r in range(len(g)):
+                m = [3 if g[r][x] is None else 0 for x in range(12)]
+                a = [0 if g[r][x] is None else g[r][x] for x in range(12)]
                 pk = lambda v: [int("".join(f"{c:02b}" for c in v[b * 4:b * 4 + 4]), 2) for b in range(3)]
                 pm, pa = pk(m), pk(a)
                 out.append([pm[0], pa[0], pm[1], pa[1], pm[2], pa[2]])
@@ -434,7 +445,7 @@ def main():
         m = margin(f)
         print(f"                fcb     {m + 1}, {128 - m - 5}")
     print("us_art:                          ; ours: poses 0-6 (7-9: 0-2 mirrored, at the start)")
-    for r in spy_art(US, POSES[:7]):    # (7-9, facing left: the game mirrors 0-2)
+    for r in spy_art(US, POSES[:7], outline=True):  # (7-9, facing left: the game mirrors 0-2; a black rim)
         print("                fcb     " + ",".join(f"${v:02X}" for v in r))
     print("edie_art:                        ; an enemy shot, dying (as spy_art, pose 10, shift 0")
     for r in spy_art(EDIE, ("flat",))[:16]:     # ... only: its x made a multiple of 4)
