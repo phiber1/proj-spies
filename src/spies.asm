@@ -475,8 +475,10 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jmp     lp_end
 lp_go:          ldd     vt              ; (the bass line, M: off, on; not
                 subd    #MAX_PLAY       ; ... once the view's gone down into
-                bhi     lp_g1           ; ... the garage: the getaway's)
-                jsr     bass
+                bls     lp_bs           ; ... the garage: the getaway's; its
+                jsr     bg_stop         ; ... note playing then silenced at
+                bra     lp_g1           ; ... once: the effects, 1 and up, kept)
+lp_bs:          jsr     bass
 lp_g1:
                 jsr     spies_move
                 jsr     doors_tick      ; (doors open: closing in time)
@@ -4193,17 +4195,15 @@ bsl_f1:         tst     bs_off
                 stab    bg_rate
 bsl_f2:         ldx     bg_line         ; (on, not playing: from the start)
                 bne     bsl_go
-                ldx     #bass_line
+                ldx     #bass_line      ; (D: its first note at once)
+                clra
+                clrb
                 jsr     bg_start
 bsl_go:         jmp     bg_frame
 bsl_r:          rts
 bs_key:         fcb     $02
 bs_off:         fcb     0
 bs_vmax:        fdb     VT0
-bn_c2:          fcb     30, SND_TONE|SND_PWM   ; (C2, the death's last note:
-                fdb     6841, 0              ; ... plucked, rung out slower)
-                fcb     128, -3
-                fcb     0
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
 ; there: a new game at once)
@@ -4842,11 +4842,11 @@ pfl_dead:       bsr     p_dying
 ; back worked out (a fall's, when it began), a moment's wait (a collapse
 ; and a blink, or a fall's end and a blink), the car we're in or on
 ; staying
-DIE_T           equ     126             ; (updates dead (4.2 s): doubled over,
+DIE_T           equ     120             ; (updates dead (4 s): doubled over,
 DIE_F1          equ     DIE_T-6         ; ... then slumped, its music playing
                                         ; ... (die_line, plucked, the bass's
                                         ; ... line put aside: a rest, it,
-                                        ; ... a pause of 1.7 s); then back)
+                                        ; ... a pause); then back)
 SAFE_T          equ     90              ; (updates our floor's free of enemies)
 p_die:          ldaa    p_fall
                 cmpa    #2
@@ -4880,8 +4880,9 @@ pdi_f1:         ldaa    #2
                 addd    #CAR_H-2-32
                 std     plr+S_ROW
                 clr     plr+S_OK
-pdi_f2:         ldx     #die_line       ; (its music, at once: the bass's
-                jsr     bg_start        ; ... player's, in its place)
+pdi_f2:         ldx     #die_line       ; (its music, after a rest: the
+                ldd     #32*16          ; ... bass's player's, in its place)
+                jsr     bg_start
                 jmp     snd_stop
 pdi_r:          rts
 
@@ -6817,6 +6818,24 @@ vm_b2:          ldx     sp_s
                 dec     sp_cnt
                 bne     vm_b1
                 rts
+; the death's notes (die_line): plucked, an octave over the bass's, the
+; last rung out slower
+bh_a3:          fcb     15, SND_TONE|SND_PWM
+                fdb     2034, 0
+                fcb     128, -8
+                fcb     0
+bh_f3:          fcb     15, SND_TONE|SND_PWM
+                fdb     2563, 0
+                fcb     128, -8
+                fcb     0
+bh_d3:          fcb     15, SND_TONE|SND_PWM
+                fdb     3047, 0
+                fcb     128, -8
+                fcb     0
+bh_c3:          fcb     30, SND_TONE|SND_PWM
+                fdb     3420, 0
+                fcb     128, -3
+                fcb     0
                 LOW_CHECK
 
 ; ------------------------------------------------------------ SPIESBEG
@@ -8238,25 +8257,26 @@ bn_as2:         fcb     15, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
                 fcb     128, -8                 ; ... comes sooner)
                 fcb     0
 ; die_line: a life lost: the respawn's motif (tunes/respawn.tun), its
-; lower voice an octave down, plucked: the fall, then doo, doo-doo, dooo
-; (down a step to C), a rest before it and a pause after.  Its last
-; note long: we're back before the line's end (DIE_T), so no end mark
-die_line:       fcb     32              ; (a rest first: the bass gone)
-                fdb     0
+; lower voice, plucked: the fall, then doo, doo-doo, dooo (down a step to
+; C), a rest before it (p_die: bg_start's wait) and a pause after.  Its end a long rest: we're
+; back (DIE_T) before the line could come round again, at the bass's
+; quickest tempo too (16/23 of its frames), so no end mark
+die_line:       fcb     8
+                fdb     bh_a3
                 fcb     8
-                fdb     bn_a2
+                fdb     bh_f3
                 fcb     8
-                fdb     bn_f2
-                fcb     8
-                fdb     bn_d2
+                fdb     bh_d3
                 fcb     18
-                fdb     bn_d2
+                fdb     bh_d3
                 fcb     9
-                fdb     bn_d2
+                fdb     bh_d3
                 fcb     9
-                fdb     bn_d2
+                fdb     bh_d3
                 fcb     127
-                fdb     bn_c2
+                fdb     bh_c3
+                fcb     127
+                fdb     0
                 if      *>BSS_END
                 error   "the bass's past BSS_END"
                 endif
