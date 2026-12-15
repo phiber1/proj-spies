@@ -102,6 +102,8 @@ cd proj-spies
 make            # build/spies.bin and the files it loads (build/spies*.bin)
 make run        # run it in VMC10 (an SD folder in build/sd)
 make check      # headless checks (needs VMC10's tests/headless)
+make release    # the release (DEBUG=0, no test keys): release/*.BIN
+make run-release
 ```
 
 ## How it draws

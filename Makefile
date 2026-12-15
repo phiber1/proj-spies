@@ -10,6 +10,8 @@
 #   make run             run it in the emulator (an SD folder: build/sd)
 #   make check           headless checks (needs the VMC10 for Linux emulator)
 #   make DEBUG=0         release build: no debug-port writes, no test keys
+#   make release         the DEBUG=0 files for the card, in release/
+#   make run-release     run those in the emulator
 
 ENGINE  ?= engine
 VMC10   ?= $(HOME)/vmc10-linux
@@ -122,8 +124,21 @@ check: $(GAMEFILES)
 	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN $(SD)/SPIESSAD.BIN $(SD)/SPIESTTL.BIN
 	nice -n 19 python3 tests/check.py
 
+# The release: a DEBUG=0 build of every file the card needs, in release/
+# (kept in the repository); then the debug build back in build/
+RELFILES := SPIES SPIESEND SPIESBEG SPIESMUS SPIESART SPIESOVR SPIESINT SPIESSAD SPIESTTL
+release:
+	$(MAKE) --no-print-directory DEBUG=0 all
+	mkdir -p release
+	for f in $(RELFILES); do cp build/`echo $$f | tr A-Z a-z`.bin release/$$f.BIN; done
+	$(MAKE) --no-print-directory all
+run-release:
+	mkdir -p build/sd-release
+	cp release/*.BIN build/sd-release/
+	$(EMU) --mcx32sd --8k --sd build/sd-release --type 'LOADM"SPIES"\nEXEC\n'
+
 clean:
 	rm -rf build
 
-.PHONY: all run check clean
+.PHONY: all run check release run-release clean
 .PRECIOUS: build/spies.s build/spies.p build/%_tun.inc
