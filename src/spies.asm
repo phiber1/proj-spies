@@ -6769,9 +6769,9 @@ s_esht:         fcb     3, SND_TONE
                 fcb     0
 s_hit:          fcb     3, SND_NOISE
                 fdb     500, 0
-                fcb     7, SND_TONE|SND_PWM     ; (its fall plucked: a thud
-                fdb     700, 90                 ; ... dying away)
-                fcb     128, -16
+                fcb     10, SND_TONE|SND_PWM    ; (its fall plucked, low and
+                fdb     900, 90                 ; ... long: a heavy thud dying
+                fcb     128, -12                ; ... away)
                 fcb     0
 s_creak:        fcb     8, SND_NOISE    ; (a door opening: a hushed whoosh)
                 fdb     3200, -180
