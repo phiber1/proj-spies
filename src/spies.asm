@@ -4194,6 +4194,11 @@ bsl_f2:         ldx     bg_line         ; (on, not playing: from the start)
                 jsr     bg_start
 bsl_go:         jmp     bg_frame
 bs_vmax:        fdb     VT0
+; s_jump: a jump: a rising sweep, plucked (here: the low segment's full)
+s_jump:         fcb     8, SND_TONE|SND_PWM
+                fdb     1100, -90
+                fcb     128, -12
+                fcb     0
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
 ; there: a new game at once)
@@ -6754,8 +6759,8 @@ i               set     i-2
                 CODE_CHECK
                 org     LOW_USED        ; the enemies' art: in the low segment
 #include "spies_art.inc"
-; the play's sounds: shots (ours, theirs), an enemy hit, a jump, a door's
-; creak and thud, a red door done
+; the play's sounds: shots (ours, theirs), an enemy hit, a door's
+; creak and thud, a red door done (the jump's: by the bass's notes)
 s_shot:         fcb     2, SND_TONE     ; (tight: a quick falling zip)
                 fdb     240, 70
                 fcb     0
@@ -6764,11 +6769,9 @@ s_esht:         fcb     3, SND_TONE
                 fcb     0
 s_hit:          fcb     3, SND_NOISE
                 fdb     500, 0
-                fcb     7, SND_TONE
-                fdb     700, 90
-                fcb     0
-s_jump:         fcb     6, SND_TONE
-                fdb     1100, -90
+                fcb     7, SND_TONE|SND_PWM     ; (its fall plucked: a thud
+                fdb     700, 90                 ; ... dying away)
+                fcb     128, -16
                 fcb     0
 s_creak:        fcb     8, SND_NOISE    ; (a door opening: a hushed whoosh)
                 fdb     3200, -180
