@@ -1,25 +1,26 @@
 # HI-RISE SPIES
 
-An elevator-spy game for the TRS-80 MC-10, in progress. Ride the elevator
-down a high-rise, get the secrets from behind the red doors, and make it
-out at the ground floor. Built on
+An elevator-spy game for the TRS-80 MC-10. Ride the elevators
+down a high-rise, recover the stolen secrets from behind the red doors,
+and make your getaway through the basement garage. The one-pager
+(`release/spies.pdf`) has the story, the controls and the scoring. Built on
 [mc10-game-engine](https://github.com/phiber1/mc10-game-engine).
 
 **Needs:** an MC-10 with the 8K internal RAM mod and the MCX32-SD card
-interface, on an NTSC TV (artifact colors). You can also use the
+interface. You can also use the
 [VMC10 for Linux](https://github.com/phiber1/vmc10-linux) emulator with
 `--mcx32sd --8k`.
 
 Put `SPIES.BIN`, `SPIESBEG.BIN`, `SPIESEND.BIN`, `SPIESOVR.BIN`,
 `SPIESINT.BIN`, `SPIESSAD.BIN`, `SPIESTTL.BIN`, `SPIESMUS.BIN` and
-`SPIESART.BIN` on the SD card, then `LOADM"SPIES"` and `EXEC`. The game loads the others
-itself: the title screen (a dusk poster, its own sine music; any key
+`SPIESART.BIN` (all in `release/`) on the SD card, then `RUNM"SPIES"`.
+The game loads the others itself: the title screen (a dusk poster, its own sine music; any key
 begins), a building's start (its red doors placed), the helicopter's
 arrival, its end, the game over and the high score and its music, the
 fanfare (two-voice sine music), and the enemies' art again after them.
 The high score is kept in `SPIES.HI` on the card.
 
-## So far
+## The game
 
 **Arrival:** the first building begins at night above its roof, to
 music in two sine voices. A helicopter is heard, then comes down out of
@@ -102,7 +103,9 @@ cd proj-spies
 make            # build/spies.bin and the files it loads (build/spies*.bin)
 make run        # run it in VMC10 (an SD folder in build/sd)
 make check      # headless checks (needs VMC10's tests/headless)
-make release    # the release (DEBUG=0, no test keys): release/*.BIN
+make shots      # the one-pager's pictures, from the game (docs/img)
+make docs       # the one-pager, docs/spies.pdf (headless Chromium)
+make release    # the release (DEBUG=0, no test keys) and the one-pager: release/
 make run-release
 ```
 

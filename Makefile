@@ -10,7 +10,8 @@
 #   make run             run it in the emulator (an SD folder: build/sd)
 #   make check           headless checks (needs the VMC10 for Linux emulator)
 #   make DEBUG=0         release build: no debug-port writes, no test keys
-#   make release         the DEBUG=0 files for the card, in release/
+#   make docs            the one-pager, docs/spies.pdf (make shots: its pictures)
+#   make release         the DEBUG=0 files for the card and the one-pager, in release/
 #   make run-release     run those in the emulator
 
 ENGINE  ?= engine
@@ -124,13 +125,25 @@ check: $(GAMEFILES)
 	rm -f $(SD)/SPIES.HI $(SD)/SPIESINT.BIN $(SD)/SPIESSAD.BIN $(SD)/SPIESTTL.BIN
 	nice -n 19 python3 tests/check.py
 
-# The release: a DEBUG=0 build of every file the card needs, in release/
-# (kept in the repository); then the debug build back in build/
+# The one-pager: docs/onepager.html -> docs/spies.pdf (headless Chromium;
+# the pictures in docs/img come from tools/shots.py: make shots)
+CHROME  ?= chromium
+docs: docs/spies.pdf
+docs/spies.pdf: docs/onepager.html $(wildcard docs/img/*.png) | build
+	$(CHROME) --headless --disable-gpu --no-pdf-header-footer \
+	    --user-data-dir=$(abspath build/chrome) --print-to-pdf=$@ $<
+shots: $(GAMEFILES)
+	VMC10=$(VMC10) nice -n 19 python3 tools/shots.py
+
+# The release: a DEBUG=0 build of every file the card needs, and the
+# one-pager, in release/ (kept in the repository); then the debug build
+# back in build/
 RELFILES := SPIES SPIESEND SPIESBEG SPIESMUS SPIESART SPIESOVR SPIESINT SPIESSAD SPIESTTL
-release:
+release: docs/spies.pdf
 	$(MAKE) --no-print-directory DEBUG=0 all
 	mkdir -p release
 	for f in $(RELFILES); do cp build/`echo $$f | tr A-Z a-z`.bin release/$$f.BIN; done
+	cp docs/spies.pdf release/spies.pdf
 	$(MAKE) --no-print-directory all
 run-release:
 	mkdir -p build/sd-release
@@ -140,5 +153,5 @@ run-release:
 clean:
 	rm -rf build
 
-.PHONY: all run check release run-release clean
+.PHONY: all run check docs shots release run-release clean
 .PRECIOUS: build/spies.s build/spies.p build/%_tun.inc

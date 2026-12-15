@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HI-RISE SPIES</title>
+<!-- The one-pager: "make docs" renders it to docs/spies.pdf (US Letter)
+     with headless Chromium; the pictures come from tools/shots.py. -->
+<style>
+  @page { size: 8.5in 11in; margin: 0; }
+  :root {
+    --night: #0d1230; --sky: #2c5fd0; --dusk: #e0864a; --gold: #f2c46a; --red: #c8642a;
+    --ink: #1c2030; --soft: #5a6078; --paper: #fbfaf6; --tint: #eef0fb; --warm: #fbf1e6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 8.5in; height: 11in; overflow: hidden; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font: 9pt/1.34 "Noto Sans", "DejaVu Sans", sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    display: flex; flex-direction: column;
+  }
+  /* the header: the night sky, the dusk's orange edge below */
+  header {
+    background: var(--night); color: #fff; flex-shrink: 0;
+    padding: 0.24in 0.5in 0.16in; border-bottom: 0.1in solid var(--dusk);
+  }
+  .tag .kicker { color: var(--gold); font-weight: 700; letter-spacing: 0.16em; font-size: 8pt; text-transform: uppercase; }
+  .tag h1 { font: 800 16pt/1.15 "Noto Sans Display", "Noto Sans", sans-serif; margin: 3px 0 4px; }
+  .tag p { color: #c9cef0; font-size: 9.2pt; }
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.14in; margin-top: 0.14in; }
+  figure img { width: 100%; display: block; image-rendering: pixelated; border: 2px solid #2a3470; }
+  figcaption { font-size: 7.6pt; color: #b8bfe8; margin-top: 3px; text-align: center; }
+
+  main { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 0.28in; padding: 0.18in 0.5in 0.06in; }
+  section { margin-bottom: 0.12in; }
+  h2 {
+    font: 800 11pt/1.2 "Noto Sans Display", "Noto Sans", sans-serif; letter-spacing: 0.04em;
+    color: var(--red); text-transform: uppercase; margin: 0 0 5px;
+  }
+  p + p { margin-top: 5px; }
+  ul { list-style: none; }
+  li { padding-left: 13px; position: relative; margin-bottom: 3px; }
+  li::before { content: ""; position: absolute; left: 1px; top: 0.52em; width: 6px; height: 6px; background: var(--dusk); border: 1px solid #a8602e; transform: rotate(45deg); }
+  .keys { width: 100%; border-collapse: collapse; margin-top: 2px; }
+  .keys td { padding: 3px 6px 3px 0; vertical-align: top; }
+  .keys td:first-child { white-space: nowrap; font-weight: 700; width: 1.0in; }
+  kbd {
+    display: inline-block; min-width: 1.6em; padding: 0 4px; text-align: center;
+    font: 700 8.4pt/1.5 "DejaVu Sans Mono", monospace; background: #fff;
+    border: 1px solid #b8bcc8; border-bottom-width: 2px; border-radius: 3px;
+  }
+  .box { background: var(--tint); border-left: 4px solid var(--sky); padding: 7px 10px; }
+  .warm { background: var(--warm); border-left-color: var(--dusk); }
+  .warm p { font-style: italic; }
+  .score { width: 100%; border-collapse: collapse; }
+  .score td { padding: 3px 0; border-bottom: 1px solid #e2e3ea; }
+  .score td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; padding-left: 8px; }
+  code { font: 8.6pt "DejaVu Sans Mono", monospace; background: #fff; border: 1px solid #dcdee6; padding: 0 3px; border-radius: 2px; }
+  footer { flex-shrink: 0; padding: 0.08in 0 0.22in; color: var(--soft); font-size: 7.8pt; display: flex; justify-content: space-between; border-top: 1px solid #e2e3ea; margin: 0 0.5in; }
+</style>
+</head>
+<body>
+<header>
+  <div class="tag">
+    <div class="kicker">An Abene game for the TRS-80 MC-10</div>
+    <h1>HI-RISE SPIES: Ride the elevators down, recover<br>the stolen secrets, and make your getaway.</h1>
+    <p>A floor-by-floor game of espionage, reflexes and nerve, in the dead of night.</p>
+  </div>
+  <div class="strip">
+    <figure><img src="img/title.png" alt="The title screen"><figcaption>The title screen</figcaption></figure>
+    <figure><img src="img/arrival.png" alt="The arrival"><figcaption>Dropped onto the roof</figcaption></figure>
+    <figure><img src="img/ride.png" alt="An elevator ride"><figcaption>Down the center elevator</figcaption></figure>
+    <figure><img src="img/getaway.png" alt="The getaway"><figcaption>The getaway van awaits</figcaption></figure>
+  </div>
+</header>
+
+<main>
+  <div>
+    <section class="box warm">
+      <h2>The mission</h2>
+      <p>Night falls over the city... and somewhere in this tower, enemy agents of an evil foreign government are guarding stolen secrets behind its red doors. Send in Agent X! Work your way down, floor by floor, riding the elevators, dodging fire, crouching, jumping, shooting your way past enemy spies, and enter every red door to grab what's inside. Only when the last stolen secret has been recovered, can you slip out through the basement garage where your getaway van awaits. Then it's on to the next tower! The fate of the free world is in your hands!</p>
+    </section>
+    <section>
+      <h2>Getting started</h2>
+      <p>Requires a TRS-80 MC-10 with the 8K internal RAM mod and the MCX32-SD card interface. Copy the nine <code>SPIES*.BIN</code> files to the SD card, then type <code>RUNM"SPIES"</code>. Or use the VMC10 for Linux emulator with <code>--mcx32sd --8k</code>.</p>
+      <p>Press any key at the title screen to play. <kbd>SPACE</kbd> skips the arrival.</p>
+    </section>
+    <section>
+      <h2>Controls</h2>
+      <table class="keys">
+        <tr><td><kbd>A</kbd> <kbd>S</kbd></td><td>Walk left and right. In an elevator: face that way, and step out at a floor.</td></tr>
+        <tr><td><kbd>W</kbd></td><td>Jump (with <kbd>A</kbd>/<kbd>S</kbd>: jump that way). At a red door's knob: go in. In an elevator: ride it up.</td></tr>
+        <tr><td><kbd>Z</kbd></td><td>Crouch, and stay down: <kbd>A</kbd>/<kbd>S</kbd> turn you, <kbd>W</kbd> stands you up. In an elevator: ride it down.</td></tr>
+        <tr><td><kbd>SPACE</kbd></td><td>Shoot (low, when crouching).</td></tr>
+      </table>
+      <p style="margin-top:5px">A joystick works too, through a PiKey-10.</p>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>The building</h2>
+      <ul>
+        <li>The secrets are behind the red doors, placed at random each game. Stand at a red door's knob and press <kbd>W</kbd>: you're inside, out of harm's way, and come back out with the door turned blue. Blue doors can't be entered.</li>
+        <li>Enemy spies walk, crouch, jump and shoot, but only when you're on their floor. Shoot one, and another may come out of a door a few moments later.</li>
+        <li>Recover every secret, and the way down to the basement garage opens. Find it, and get to the van.</li>
+        <li>Each tower is harder than the last.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>The elevators</h2>
+      <ul>
+        <li>Walk or jump into an elevator stopped at your floor. Left alone, it carries on its way after a pause.</li>
+        <li>The center elevator runs from the top down to the wide floors; one on each side takes you from there to the bottom.</li>
+        <li>With an elevator stopped a floor below, step onto its roof and ride it. Ride it all the way to the top and you're scrunched!</li>
+        <li>An empty shaft can be jumped across from close to its edge. Fall in, and it's a long way down.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Scoring</h2>
+      <table class="score">
+        <tr><td>An enemy spy shot</td><td>100</td></tr>
+        <tr><td>A secret recovered (a red door)</td><td>500</td></tr>
+        <tr><td>A tower cleared: 1,000 times its number</td><td>1,000 to 10,000</td></tr>
+      </table>
+      <p style="margin-top:5px">You start with two lives in reserve, and earn another at 10,000 points and every 5,000 after. The high score is kept on the SD card in <code>SPIES.HI</code>.</p>
+    </section>
+    <section>
+      <div class="box">
+        <h2 style="color:var(--sky)">Hints</h2>
+        <ul>
+          <li>Riding past a floor is safer than stopping on it.</li>
+          <li>A crouching spy fires low. Jump straight up, and let the shot pass beneath you.</li>
+          <li>Inside a red door, nothing can touch you.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</main>
+<footer><span>HI-RISE SPIES &middot; An Abene game &middot; Public domain (Unlicense)</span><span>github.com/phiber1/proj-spies</span></footer>
+</body>
+</html>
