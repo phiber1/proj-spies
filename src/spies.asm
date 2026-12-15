@@ -475,9 +475,12 @@ loop:           ldaa    frame_count     ; two ticks after the last began
                 jmp     lp_end
 lp_go:          ldd     vt              ; (the bass line, M: off, on; not
                 subd    #MAX_PLAY       ; ... once the view's gone down into
-                bls     lp_bs           ; ... the garage: the getaway's; its
-                jsr     bg_stop         ; ... note playing then silenced at
-                bra     lp_g1           ; ... once: the effects, 1 and up, kept)
+                bls     lp_bs           ; ... the garage: the getaway's; as
+                ldx     bg_line         ; ... it goes down, every sound cut,
+                beq     lp_g1           ; ... once (the slow updates then
+                jsr     bg_stop         ; ... would drag them out); the
+                jsr     snd_stop        ; ... getaway's own after)
+                bra     lp_g1
 lp_bs:          jsr     bass
 lp_g1:
                 jsr     spies_move
@@ -1890,7 +1893,8 @@ fire:           ldd     sp_rec          ; (its number: / SREC, 16)
                 lsrd
                 stab    sp_own
                 clr     sp_cnt          ; its shots flying, a free one
-                ldd     #0
+                clra
+                clrb
                 std     sp_s
                 ldx     #shots
 fr_b1:          tst     H_ON,x
@@ -2437,7 +2441,8 @@ sd_nx:          ldx     sp_rec
 sp_range:       ldd     vt              ; (the floor at the view's top,
                 subd    #HB_TOP+HB_FLOOR_H  ; ... less one; 0 at least)
                 bcc     spr_f1
-                ldd     #0
+                clra
+                clrb
 spr_f1:         clr     sp_cnt          ; (rows / floor height)
 spr_b1:         subd    #HB_FLOOR_H
                 bcs     spr_f2
@@ -2760,7 +2765,8 @@ sg_knob:        bsr     sk_line
                 bcc     skn_r
                 ldd     sp_nt           ; (at or past the first line drawn)
                 bpl     skn_f1
-                ldd     #0
+                clra
+                clrb
 skn_f1:         tsta
                 bne     skn_r
                 cmpb    sk_l+1
@@ -2882,7 +2888,8 @@ sg_clip:        std     sp_v            ; (hi: no lower than the view's end)
                 std     sp_v
 sgc_f1:         ldd     sp_t            ; (lo: no higher than 0)
                 bpl     sgc_f2
-                ldd     #0
+                clra
+                clrb
 sgc_f2:         subd    #VIEW
                 bcc     sgc_no
                 addd    #VIEW
@@ -4926,7 +4933,8 @@ rsc_car:        ldd     plr+S_ROW       ; (our row: on a roof ours, in a car
                 addd    #CAR_H-2-32
 rsc_f1:         subd    #HB_TOP+SPY_ROW-HB_FLOOR_H/2
                 bpl     rsc_f2
-                ldd     #0
+                clra
+                clrb
 rsc_f2:         clr     rs_fl           ; (the nearest floor)
 rsc_b1:         subd    #HB_FLOOR_H
                 bcs     rsc_f3
@@ -5138,7 +5146,8 @@ p_into:         clr     p_mode
 ; way; at our chest standing, low crouching; in the car, the rider's.
 ; Carry set if it went
 p_fire:         clr     sp_cnt          ; (ours flying, a free one)
-                ldd     #0
+                clra
+                clrb
                 std     sp_s
                 ldx     #shots
 pf_b1:          tst     H_ON,x
@@ -5186,7 +5195,8 @@ pf_f2:          staa    sp_t            ; (the floor of that row: its range)
                 ldd     sp_d
                 subd    #HB_TOP
                 bcc     pf_f3
-                ldd     #0
+                clra
+                clrb
 pf_f3:          clr     sp_cnt
 pf_b2:          subd    #HB_FLOOR_H
                 bcs     pf_f4
@@ -5851,7 +5861,8 @@ vfx3:
 vf_go_up:       ldd     vt_to
                 subd    #STEP_VIEW
                 bcc     vf_u1
-                ldd     #0
+                clra
+                clrb
 vf_u1:          std     c_t
                 subd    #VT0            ; (on a roof, our top held in view:
                 bcc     vf_u2           ; ... no higher than the first view)
@@ -6193,7 +6204,8 @@ c_clip:         std     c_t
 cc_f0:          ldd     c_t
 cc_f0a:         tsta
                 bpl     cc_f1
-                ldd     #0
+                clra
+                clrb
 cc_f1:          subd    #VIEW
                 bcc     cc_none
                 addd    #VIEW
@@ -6342,7 +6354,8 @@ rw_u1:          ldd     vt_old
                 std     rw_lo
 rw_f3:          ldd     rw_lo           ; (lo no lower than 0 and what's
                 bpl     rw_f4           ; ... drawn already; hi no higher
-                ldd     #0              ; ... than the view)
+                clra                    ; ... than the view)
+                clrb
 rw_f4:          std     rw_lo
                 subd    rw_end
                 bcc     rw_f5
@@ -6512,7 +6525,8 @@ cmk_b1:         stx     cab_x
                 addd    #HB_TOP
                 subd    vt
                 bpl     cmk_f1
-                ldd     #0
+                clra
+                clrb
 cmk_f1:         std     cab_t
                 ldx     cab_x           ; (its top: hi)
                 tst     cab_w
@@ -6645,7 +6659,8 @@ pmk_k:          ldd     6,x             ; (its top as drawn)
 pmk_f0:         ldd     pr_t
 pmk_f0a:        tsta
                 bpl     pm_f1
-                ldd     #0
+                clra
+                clrb
 pm_f1:          subd    #VIEW
                 bcs     pmx2
                 bra     pm_nx
