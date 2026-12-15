@@ -4535,20 +4535,10 @@ gc_f1:          subd    #GROUND_ROW-HB_FLOOR_H/2+1
                 ldx     #s_open
                 ldaa    #8
                 jmp     snd_play
-; s_open: the way down open: a rumble going deeper (noise, slowing),
-; then a rising minor arpeggio (A5 C6 E6 A6): like nothing else
+; s_open: the way down open: a rumble going deeper (noise, slowing), the
+; barrier flashing with it
 s_open:         fcb     20, SND_NOISE
                 fdb     900, 40
-                fcb     4, SND_REST
-                fdb     0, 0
-                fcb     4, SND_TONE
-                fdb     508, 0
-                fcb     4, SND_TONE
-                fdb     428, 0
-                fcb     4, SND_TONE
-                fdb     339, 0
-                fcb     4, SND_TONE
-                fdb     254, 0
                 fcb     0
 
 ; p_ride: on a roof: our row with the car's (after it moved).  Riding
