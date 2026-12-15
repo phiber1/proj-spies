@@ -52,7 +52,7 @@ def main():
     os.makedirs(IMG, exist_ok=True)
     os.makedirs(TMP, exist_ok=True)
     card("title", [])
-    shot("title", ["frames:300"])                          # the poster
+    shot("title", ["frames:300", "type: ", "frames:120"])  # the poster (past the color check)
     card("arrival", ["SPIESTTL"])
     shot("arrival", ["frames:960"])                        # down the helicopter's line
     card("play", ["SPIESTTL", "SPIESINT"])
