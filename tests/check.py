@@ -338,9 +338,9 @@ def t_death():
         return [ms[len(names)*k:len(names)*k+len(names)] for k in range(n)]
     fall = {0: 0x02, 84: 0x01, 108: 0x00, 113: 0x04, 128: 0x00, 307: 0x09, 309: 0x00, 335: 0x08, 343: 0x00,
             345: 0x05, 347: 0x00}
-    t = trace(['type:2'] + nofoes(), fall, 500, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
-    died = next((k for k in range(500) if t[k][0][0] == 2), None)
-    back = died is not None and next((k for k in range(died, 500) if t[k][0][0] == 0), None)
+    t = trace(['type:2'] + nofoes(), fall, 600, [('p_fall', 1), ('p_fl', 1), ('plr', 16)])
+    died = next((k for k in range(600) if t[k][0][0] == 2), None)
+    back = died is not None and next((k for k in range(died, 600) if t[k][0][0] == 0), None)
     fell_ok = bool(back) and t[back][1][0] == 2 and t[back][2][2] == 47
     t = trace(['type:2', f'until:{at("spies_init")}', f'poke:{at("seed")},0008'] + foe1(), {0: 0x02, 28: 0x00, 31: 0x04, 56: 0x00},
               260, [('p_fall', 1), ('p_fl', 1), ('spies', 64)])

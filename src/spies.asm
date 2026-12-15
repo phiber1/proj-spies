@@ -4200,9 +4200,9 @@ bsl_r:          rts
 bs_key:         fcb     $02
 bs_off:         fcb     0
 bs_vmax:        fdb     VT0
-bn_c2:          fcb     21, SND_TONE|SND_PWM   ; (C2, the death's last note:
+bn_c2:          fcb     30, SND_TONE|SND_PWM   ; (C2, the death's last note:
                 fdb     6841, 0              ; ... plucked, rung out slower)
-                fcb     128, -4
+                fcb     128, -3
                 fcb     0
 
 ; g_over: dead with no life in reserve: GAME OVER (the overlay's; none
@@ -4842,11 +4842,11 @@ pfl_dead:       bsr     p_dying
 ; back worked out (a fall's, when it began), a moment's wait (a collapse
 ; and a blink, or a fall's end and a blink), the car we're in or on
 ; staying
-DIE_T           equ     89              ; (updates dead (3 s): doubled over,
+DIE_T           equ     126             ; (updates dead (4.2 s): doubled over,
 DIE_F1          equ     DIE_T-6         ; ... then slumped, its music playing
                                         ; ... (die_line, plucked, the bass's
                                         ; ... line put aside: a rest, it,
-                                        ; ... a pause of 1 s); then back)
+                                        ; ... a pause of 1.7 s); then back)
 SAFE_T          equ     90              ; (updates our floor's free of enemies)
 p_die:          ldaa    p_fall
                 cmpa    #2
@@ -8241,7 +8241,7 @@ bn_as2:         fcb     15, SND_TONE|SND_PWM   ; (AS2, plucked: cut short by
 ; lower voice an octave down, plucked: the fall, then doo, doo-doo, dooo
 ; (down a step to C), a rest before it and a pause after.  Its last
 ; note long: we're back before the line's end (DIE_T), so no end mark
-die_line:       fcb     16              ; (a rest first: the bass gone)
+die_line:       fcb     32              ; (a rest first: the bass gone)
                 fdb     0
                 fcb     8
                 fdb     bn_a2
