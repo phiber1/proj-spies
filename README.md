@@ -6,8 +6,8 @@ and make your getaway through the basement garage. The one-pager
 (`release/spies.pdf`) has the story, the controls and the scoring. Built on
 [mc10-game-engine](https://github.com/phiber1/mc10-game-engine).
 
-**Needs:** an MC-10 with the 8K internal RAM mod and the MCX32-SD card
-interface. You can also use the
+**Needs:** an MC-10 with the 8K internal RAM mod and the MCX32-SD
+expansion pack. You can also use the
 [VMC10 for Linux](https://github.com/phiber1/vmc10-linux) emulator with
 `--mcx32sd --8k`.
 
